@@ -328,7 +328,16 @@ class _PlaylistListPageState extends State<_PlaylistListPage> {
               );
             }
             final playlist = playlists[index];
-            return ListTile(
+            return CollectionActionMenu(id: playlist.id, playlist: true,
+              libraryActions: {
+                if (widget.subscribed) '取消收藏': () async {
+                  final notice = context.read<PlayerController>();
+                  await account.api.subscribePlaylist(playlist.id, false);
+                  await account.refreshLibrary();
+                  notice.showNotice('已取消收藏歌单');
+                } else '删除歌单': () => _deletePlaylistFromList(
+                  context, account, playlist.id, playlist.name),
+              }, child: ListTile(
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 20,
                 vertical: 4,
@@ -369,7 +378,7 @@ class _PlaylistListPageState extends State<_PlaylistListPage> {
                   ),
                 ),
               ),
-            );
+            ));
           },
         ),
       )),

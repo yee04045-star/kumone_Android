@@ -925,6 +925,7 @@ class GlassMiniPlayer extends StatelessWidget {
                         track.name,
                         style: TextStyle(fontSize: tablet ? 16 : 13, height: 1.15, fontWeight: FontWeight.w700),
                       ),
+                      const SizedBox(height: 1),
                       MarqueeText(
                         track.artistNames,
                         style:
@@ -1926,13 +1927,14 @@ class KumonePlayAllIcon extends StatelessWidget {
 }
 
 class CollectionActionMenu extends StatelessWidget {
+  final Map<String, Future<void> Function()>? libraryActions;
   final int id;
   final Future<void> Function()? onCollect;
   final bool circularFocus;
   final bool playlist;
   final ValueChanged<int>? onOpenArtist;
   final Widget child;
-  const CollectionActionMenu({super.key, required this.id, this.playlist = false, this.circularFocus = false, this.onCollect,
+  const CollectionActionMenu({super.key, required this.id, this.libraryActions, this.playlist = false, this.circularFocus = false, this.onCollect,
     this.onOpenArtist, required this.child});
   @override Widget build(BuildContext context) {
     PlayerController player() => context.read<PlayerController>();
@@ -1946,6 +1948,20 @@ class CollectionActionMenu extends StatelessWidget {
     return TrackActionMenu(track: Track(id: id, name: '', artists: const [],
       album: const AlbumRef(id: 0, name: ''), durationMs: 0), showButton: false, circularFocus: circularFocus,
       collectionActions: {
+        '下载$kind': () async {
+          final downloads = context.read<DownloadStore>();
+          final settings = context.read<SettingsStore>();
+          final tracks = await songs();
+          var failed = 0;
+          player().showNotice('开始下载$kind' '歌曲');
+          for (final track in tracks) {
+            if (downloads.hasDownloadedOrMatched(track.id)) continue;
+            try { await downloads.download(track, quality: settings.quality, unblock: settings.unblock); }
+            catch (_) { failed++; }
+          }
+          player().showNotice(failed == 0 ? '下载任务完成' : '$failed 首歌曲下载失败');
+        },
+        if (libraryActions != null) ...libraryActions! else ...{
         '加入播放': () async {
           final tracks = await songs();
           for (final track in tracks.reversed) { player().insertAsNext(track); }
@@ -1961,6 +1977,7 @@ class CollectionActionMenu extends StatelessWidget {
           if (playlist) { await NeteaseApi.instance.subscribePlaylist(id, true); }
           else { await NeteaseApi.instance.subscribeAlbum(id, true); }
           player().showNotice('已收藏$kind');
+        },
         },
       }, child: child);
   }

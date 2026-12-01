@@ -1,3 +1,4 @@
+import '../../core/player/player_controller.dart';
 import '../widgets/content_fade.dart';
 import '../widgets/loading_placeholder.dart';
 import '../widgets/glass_refresh.dart';
@@ -98,7 +99,15 @@ class _CollectionsPageState extends State<CollectionsPage> {
         itemCount: albums.length,
         itemBuilder: (_, i) {
           final album = albums[i];
-          return KumoneInteractive(
+          return CollectionActionMenu(id: album.id, libraryActions: {
+            '取消收藏': () async {
+              final notice = context.read<PlayerController>();
+              final account = context.read<AccountStore>();
+              await account.api.subscribeAlbum(album.id, false);
+              await account.refreshSublists();
+              notice.showNotice('已取消收藏专辑');
+            },
+          }, child: KumoneInteractive(
             onTap: () => Navigator.of(context).push(kumonePageRoute(AlbumPage(id: album.id))),
             borderRadius: BorderRadius.circular(14),
             child: Column(
@@ -112,7 +121,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
                     style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
-          );
+          ));
         },
       ),
     );
@@ -137,7 +146,17 @@ class _CollectionsPageState extends State<CollectionsPage> {
         itemCount: artists.length,
         itemBuilder: (_, i) {
           final artist = artists[i];
-          return KumoneInteractive(
+          return TrackActionMenu(track: Track(id: artist.id, name: artist.name,
+            artists: const [], album: const AlbumRef(id: 0, name: ''), durationMs: 0),
+            showButton: false, collectionActions: {
+              '取消关注': () async {
+                final notice = context.read<PlayerController>();
+              final account = context.read<AccountStore>();
+                await account.api.subscribeArtist(artist.id, false);
+                await account.refreshSublists();
+                notice.showNotice('已取消关注歌手');
+              },
+            }, child: KumoneInteractive(
             onTap: () => Navigator.of(context).push(kumonePageRoute(ArtistPage(id: artist.id))),
             borderRadius: BorderRadius.circular(16),
             child: Column(
@@ -152,7 +171,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               ],
             ),
-          );
+          ));
         },
       ),
     );
