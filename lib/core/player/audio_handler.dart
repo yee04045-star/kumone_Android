@@ -582,7 +582,16 @@ class KumoneAudioHandler extends BaseAudioHandler
     if (_index < 0 || _index >= _tracks.length) return;
     final index = _index;
     final generation = ++_loadGeneration;
+    // Silence every audible player before metadata or URL resolution can wait.
+    // pause preserves the engine/cache and does not apply a fade-out delay.
+    await Future.wait([
+      _player.pause(),
+      if (_outgoing != null) _outgoing!.pause(),
+      if (_preparing != null) _preparing!.pause(),
+    ]);
+    if (generation != _loadGeneration || index != _index) return;
     await _cancelCrossfade();
+    if (generation != _loadGeneration || index != _index) return;
     var track = _tracks[index];
     _resetScrobbleForTrack(track);
     bool current() =>

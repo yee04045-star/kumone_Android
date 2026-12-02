@@ -1821,9 +1821,10 @@ class KumoneScrollingTabHeader extends StatelessWidget {
   final List<Widget> actions;
   final PreferredSizeWidget? bottom;
   final bool contentScrolled;
+  final bool pinCategories;
   final double rightInset;
   const KumoneScrollingTabHeader({super.key, required this.title,
-    this.actions = const [], this.bottom, this.contentScrolled = false,
+    this.pinCategories = true, this.actions = const [], this.bottom, this.contentScrolled = false,
     this.rightInset = 8});
   @override
   Widget build(BuildContext context) {
@@ -1832,7 +1833,7 @@ class KumoneScrollingTabHeader extends StatelessWidget {
     final topBarWidth = wideTabWidth(MediaQuery.sizeOf(context));
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
-      child: SliverPersistentHeader(pinned: true,
+      child: SliverPersistentHeader(pinned: pinCategories || !fixed,
         delegate: _TabHeaderDelegate(title, fixed ? const [] : actions, bottom,
           MediaQuery.paddingOf(context).top, contentScrolled,
           fixed ? topBarWidth + 32 : rightInset, false)));

@@ -230,6 +230,7 @@ class _ExplorePageState extends State<ExplorePage> {
         controller: _scrollController,
         slivers: [
           KumoneScrollingTabHeader(
+            pinCategories: false,
             title:
                 const Text('精选', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
             bottom: PreferredSize(

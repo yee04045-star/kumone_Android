@@ -16,6 +16,15 @@ void main() {
       expect(a * a + b * b, closeTo(.64, 1e-9));
     }
   });
+  test('envelope eases endpoints and remains monotonic', () {
+    expect(crossfadeGains(.01, 1).$2, lessThan(.001));
+    var previous = 0.0;
+    for (var i = 0; i <= 100; i++) {
+      final incoming = crossfadeGains(i / 100, 1).$2;
+      expect(incoming, greaterThanOrEqualTo(previous));
+      previous = incoming;
+    }
+  });
   test('continuous slider saves nearest integer within zero to twelve',
       () async {
     SharedPreferencesAsyncPlatform.instance =
