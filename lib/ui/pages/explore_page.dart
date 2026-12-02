@@ -1,4 +1,4 @@
-import '../widgets/scroll_text_edges.dart';
+import '../widgets/glass_scroll_edge.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:provider/provider.dart';
 import '../../core/storage/settings_store.dart';
@@ -242,9 +242,9 @@ class _ExplorePageState extends State<ExplorePage> {
                   ? wideTabWidth(MediaQuery.sizeOf(context)) + 28 : 0),
                 child: SizedBox(
                 height: 46,
-                child: ScrollTextEdges(left: 0,
-                  right: MediaQuery.sizeOf(context).width >= 600 &&
-                      (context.watch<SettingsStore?>()?.wideTopTabs ?? false) ? 1 : 0,
+                child: GlassScrollEdge(
+                  enabled: MediaQuery.sizeOf(context).width >= 600 &&
+                      (context.watch<SettingsStore?>()?.wideTopTabs ?? false),
                   child: ListView.separated(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
                   padding:
