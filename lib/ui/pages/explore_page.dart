@@ -1,3 +1,4 @@
+import '../widgets/scroll_text_edges.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:provider/provider.dart';
 import '../../core/storage/settings_store.dart';
@@ -238,10 +239,13 @@ class _ExplorePageState extends State<ExplorePage> {
               child: Padding(
                 padding: EdgeInsets.only(right: MediaQuery.sizeOf(context).width >= 600 &&
                     (context.watch<SettingsStore?>()?.wideTopTabs ?? false)
-                  ? wideTabWidth(MediaQuery.sizeOf(context)) + 16 : 0),
+                  ? wideTabWidth(MediaQuery.sizeOf(context)) + 28 : 0),
                 child: SizedBox(
                 height: 46,
-                child: ListView.separated(
+                child: ScrollTextEdges(left: 0,
+                  right: MediaQuery.sizeOf(context).width >= 600 &&
+                      (context.watch<SettingsStore?>()?.wideTopTabs ?? false) ? 1 : 0,
+                  child: ListView.separated(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
                   padding:
                       const EdgeInsets.fromLTRB(16, 6, 16, 10),
@@ -254,7 +258,7 @@ class _ExplorePageState extends State<ExplorePage> {
                         selected: categories[i] == category,
                         onTap: () => _selectCategory(categories[i]));
                   },
-                ),
+                )),
               ),
               ),
             ),
