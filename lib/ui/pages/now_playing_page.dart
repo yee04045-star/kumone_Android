@@ -1,3 +1,4 @@
+import '../widgets/flowing_artwork_background.dart';
 import '../../core/models/artwork_url.dart';
 import '../widgets/metadata_scroll_sync.dart';
 import '../widgets/lyric_viewport.dart';
@@ -46,6 +47,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   ImageStream? _artworkStream;
   ImageStreamListener? _artworkListener;
   String? _artworkKey;
+  static final _paletteCache = <String, _ArtworkColors>{};
   _ArtworkColors _artworkColors = _ArtworkColors.fallback;
 
   static const _systemUiChannel = MethodChannel('im.kumone/system_ui');
@@ -179,6 +181,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _artworkKey != key) return;
+      final cached = _paletteCache[key];
+      if (cached != null) {
+        setState(() => _artworkColors = cached);
+        _requestStatusBarAppearance(cached.primary.computeLuminance() > .52,
+          cached.primary, cached.secondary);
+        return;
+      }
       _loadArtworkPalette(track, key);
     });
   }
@@ -263,8 +272,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 'Chrome/125.0 Mobile Safari/537.36',
           },
         ),
-        width: 10,
-        height: 10,
+        width: 32,
+        height: 32,
       );
       final stream = provider.resolve(const ImageConfiguration());
       late final ImageStreamListener listener;
@@ -284,6 +293,10 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             // The same artwork-derived palette is shared by the player
             // backdrop, More menu, and queue surface.
             if (!mounted || _artworkKey != key) return;
+            _paletteCache.remove(key);
+            _paletteCache[key] = colors;
+            if (_paletteCache.length > 64) _paletteCache.remove(_paletteCache.keys.first);
+            stream.removeListener(listener);
             setState(() {
               _artworkColors = colors;
             });
@@ -444,7 +457,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: _ArtworkBackdrop(colors: _artworkColors),
+              child: context.watch<SettingsStore>().flowingArtworkBackground &&
+                      !MediaQuery.disableAnimationsOf(context)
+                  ? FlowingArtworkBackground(primary: _artworkColors.primary,
+                      secondary: _artworkColors.secondary,
+                      cacheKey: _artworkKey ?? track.id.toString(),
+                      representatives: _artworkColors.representatives)
+                  : _ArtworkBackdrop(colors: _artworkColors),
             ),
             SafeArea(
               child: LayoutBuilder(
@@ -567,8 +586,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 class _ArtworkColors {
   final Color primary;
   final Color secondary;
+  final List<Color> representatives;
 
-  const _ArtworkColors({required this.primary, required this.secondary});
+  const _ArtworkColors({required this.primary, required this.secondary, this.representatives = const []});
 
   static const fallback = _ArtworkColors(
     primary: Color(0xFF292933),
@@ -579,7 +599,9 @@ class _ArtworkColors {
   bool operator ==(Object other) =>
       other is _ArtworkColors &&
       other.primary.toARGB32() == primary.toARGB32() &&
-      other.secondary.toARGB32() == secondary.toARGB32();
+      other.secondary.toARGB32() == secondary.toARGB32() &&
+      other.representatives.length == representatives.length &&
+      List.generate(representatives.length, (i) => other.representatives[i] == representatives[i]).every((same) => same);
 
   @override
   int get hashCode => Object.hash(primary.toARGB32(), secondary.toARGB32());
@@ -624,18 +646,28 @@ class _ArtworkPalette {
 
     if (samples.isEmpty) return _ArtworkColors.fallback;
 
-    // Ignore the weakest color samples. This keeps a vivid dominant artwork
-    // (for example the cyan/blue cover in the reference) from being pulled
-    // toward dark lettering, borders, or tiny accent regions.
-    samples.sort((a, b) => b.weight.compareTo(a.weight));
-    final keep = math.max(1, (samples.length * .45).ceil());
+    // Choose by image coverage before saturation. Small vivid accents must
+    // not repaint a largely monochrome cover; unrelated hues must not cancel.
+    final bins = List.generate(12, (_) => <({double hue, double saturation, double brightness, double weight})>[]);
+    var neutralCount = 0;
+    for (final sample in samples) {
+      if (sample.saturation < .16 || sample.brightness < .08 || sample.brightness > .97) {
+        neutralCount++;
+      } else {
+        bins[(sample.hue * 12).floor() % 12].add(sample);
+      }
+    }
+    final dominant = bins.reduce((a, b) => a.length >= b.length ? a : b);
+    final monochrome = neutralCount / samples.length > .78;
+    final selected = monochrome || dominant.isEmpty ? samples : dominant;
+    final keep = selected.length;
 
     var sinSum = 0.0;
     var cosSum = 0.0;
     var satSum = 0.0;
     var brightSum = 0.0;
     var weightSum = 0.0;
-    for (final sample in samples.take(keep)) {
+    for (final sample in selected.take(keep)) {
       final angle = sample.hue * math.pi * 2;
       sinSum += math.sin(angle) * sample.weight;
       cosSum += math.cos(angle) * sample.weight;
@@ -648,7 +680,7 @@ class _ArtworkPalette {
 
     var hue = math.atan2(sinSum, cosSum) / (math.pi * 2);
     if (hue < 0) hue += 1;
-    final saturation = math.min((satSum / weightSum) * 1.15, .72);
+    final saturation = monochrome ? 0.0 : math.min(satSum / weightSum, .60);
     final brightness = brightSum / weightSum;
 
     final primary = HSVColor.fromAHSV(
@@ -664,7 +696,41 @@ class _ArtworkPalette {
       (brightness * .50).clamp(.12, .26).toDouble(),
     ).toColor();
 
-    return _ArtworkColors(primary: primary, secondary: secondary);
+    // Quantize by hue and value, retain actual pixel clusters rather than
+    // synthesizing three shades from the dominant color.
+    final clusters = <int, List<({double hue, double saturation, double brightness, double weight})>>{};
+    for (final sample in samples) {
+      if (sample.brightness < .06 || sample.brightness > .96) continue;
+      final hueBin = sample.saturation < .16 ? 12 : (sample.hue * 12).floor() % 12;
+      final key = hueBin * 3 + (sample.brightness * 3).floor().clamp(0, 2);
+      (clusters[key] ??= []).add(sample);
+    }
+    final ranked = clusters.values.toList()..sort((a, b) => b.length.compareTo(a.length));
+    final representatives = <Color>[];
+    for (final cluster in ranked) {
+      if (cluster.length < samples.length * .015) continue;
+      var red = 0.0, green = 0.0, blue = 0.0;
+      for (final sample in cluster) {
+        final color = HSVColor.fromAHSV(1, sample.hue * 360,
+          sample.saturation, sample.brightness).toColor();
+        red += color.r; green += color.g; blue += color.b;
+      }
+      final count = cluster.length;
+      final average = Color.from(alpha: 1, red: red / count,
+        green: green / count, blue: blue / count);
+      final hsv = HSVColor.fromColor(average);
+      if (representatives.any((color) {
+        final other = HSVColor.fromColor(color);
+        final distance = (hsv.hue - other.hue).abs();
+        return math.min(distance, 360 - distance) < 25 &&
+          (hsv.saturation - other.saturation).abs() < .22;
+      })) { continue; }
+      representatives.add(hsv.withSaturation(math.min(hsv.saturation, .65))
+        .withValue(hsv.value.clamp(.28, .58)).toColor());
+      if (representatives.length == 4) break;
+    }
+    return _ArtworkColors(primary: primary, secondary: secondary,
+      representatives: List.unmodifiable(representatives));
   }
 }
 

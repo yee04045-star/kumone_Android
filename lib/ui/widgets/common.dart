@@ -1833,13 +1833,15 @@ class KumoneScrollingTabHeader extends StatelessWidget {
     final topBarWidth = wideTabWidth(MediaQuery.sizeOf(context));
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
-      child: SliverPersistentHeader(pinned: pinCategories || !fixed,
+      child: SliverPersistentHeader(pinned: true,
         delegate: _TabHeaderDelegate(title, fixed ? const [] : actions, bottom,
           MediaQuery.paddingOf(context).top, contentScrolled,
-          fixed ? topBarWidth + 32 : rightInset, false)));
+          fixed ? topBarWidth + 32 : rightInset, false,
+          scrollCategoriesAway: !pinCategories && fixed)));
   }
 }
 class _TabHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final bool scrollCategoriesAway;
   final Widget title;
   final List<Widget> actions;
   final PreferredSizeWidget? bottom;
@@ -1848,7 +1850,7 @@ class _TabHeaderDelegate extends SliverPersistentHeaderDelegate {
   final bool contentScrolled;
   final double rightInset;
   _TabHeaderDelegate(this.title, this.actions, this.bottom, this.top,
-    this.contentScrolled, this.rightInset, this.fixed);
+    this.contentScrolled, this.rightInset, this.fixed, {this.scrollCategoriesAway = false});
   @override double get minExtent => top + (bottom?.preferredSize.height ?? 0) + (fixed ? kToolbarHeight : 0);
   @override double get maxExtent => fixed ? minExtent : minExtent + kToolbarHeight;
   @override
@@ -1856,7 +1858,7 @@ class _TabHeaderDelegate extends SliverPersistentHeaderDelegate {
     final progress = fixed ? 0.0 : (shrinkOffset / kToolbarHeight).clamp(0.0, 1.0);
     final blurProgress = contentScrolled || (fixed && overlapsContent) ? 1.0 : progress;
     return AnnotatedRegion<SystemUiOverlayStyle>(value: kumoneGlassStatusBarStyle(context),
-      child: Stack(clipBehavior: Clip.none, children: [
+      child: Stack(clipBehavior: scrollCategoriesAway ? Clip.hardEdge : Clip.none, children: [
         Positioned.fill(child: _KumoneGlassBarSurface(
           followScroll: false, scrollProgress: blurProgress,
           baseHeight: top + 46)),
@@ -1869,7 +1871,11 @@ class _TabHeaderDelegate extends SliverPersistentHeaderDelegate {
                 style: Theme.of(context).textTheme.titleLarge!.copyWith(
                   fontSize: 26, fontWeight: FontWeight.w900), child: title)), ...actions]))))),
         if (bottom != null) Positioned(left: 0, right: 0, bottom: 0,
-          height: bottom!.preferredSize.height, child: bottom!),
+          height: bottom!.preferredSize.height,
+          child: IgnorePointer(ignoring: scrollCategoriesAway && progress >= 1,
+            child: ClipRect(child: Transform.translate(
+              offset: Offset(0, scrollCategoriesAway ? -progress * bottom!.preferredSize.height : 0),
+              child: RepaintBoundary(child: bottom!))))),
       ]));
   }
   @override bool shouldRebuild(covariant _TabHeaderDelegate oldDelegate) => true;

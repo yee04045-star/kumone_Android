@@ -434,6 +434,13 @@ class SettingsPage extends StatelessWidget {
             ],
             ...[
               const _SettingsHeader('播放页'),
+              KumoneGlassSwitchTile(title: const Text('封面流动背景'),
+                subtitle: const Text('根据歌曲封面取色，柔和色团缓慢流动'),
+                value: settings.flowingArtworkBackground,
+                onChanged: (value) async {
+                  try { await settings.setFlowingArtworkBackground(value); }
+                  catch (_) { player.showNotice('无法保存背景设置'); }
+                }),
               RadioGroup<NowPlayingMode>(
                 groupValue: settings.nowPlaying,
                 onChanged: (value) {
