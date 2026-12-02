@@ -1862,7 +1862,27 @@ class _TabHeaderDelegate extends SliverPersistentHeaderDelegate {
         Positioned.fill(child: _KumoneGlassBarSurface(
           followScroll: false, scrollProgress: blurProgress,
           baseHeight: top + 46)),
-        Positioned(top: top, left: 16, right: rightInset,
+        if (scrollCategoriesAway)
+          Positioned(top: top, left: 0, right: 0, bottom: 0,
+            child: IgnorePointer(ignoring: progress >= 1,
+              child: ClipRect(child: OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: kToolbarHeight + (bottom?.preferredSize.height ?? 0),
+                maxHeight: kToolbarHeight + (bottom?.preferredSize.height ?? 0),
+                child: Transform.translate(
+                  offset: Offset(0, -progress *
+                    (kToolbarHeight + (bottom?.preferredSize.height ?? 0))),
+                  child: RepaintBoundary(child: Column(children: [
+                    SizedBox(height: kToolbarHeight, child: Padding(
+                      padding: EdgeInsets.only(left: 16, right: rightInset),
+                      child: Row(children: [Expanded(child: DefaultTextStyle(
+                        style: Theme.of(context).textTheme.titleLarge!.copyWith(
+                          fontSize: 26, fontWeight: FontWeight.w900),
+                        child: title)), ...actions]))),
+                    if (bottom != null) SizedBox(
+                      height: bottom!.preferredSize.height, child: bottom!),
+                  ])))))))
+        else Positioned(top: top, left: 16, right: rightInset,
           height: kToolbarHeight * (1 - progress),
           child: IgnorePointer(ignoring: progress >= 1,
             child: ClipRect(child: OverflowBox(alignment: Alignment.bottomCenter,
@@ -1870,7 +1890,7 @@ class _TabHeaderDelegate extends SliverPersistentHeaderDelegate {
               child: Row(children: [Expanded(child: DefaultTextStyle(
                 style: Theme.of(context).textTheme.titleLarge!.copyWith(
                   fontSize: 26, fontWeight: FontWeight.w900), child: title)), ...actions]))))),
-        if (bottom != null) Positioned(left: 0, right: 0, bottom: 0,
+        if (bottom != null && !scrollCategoriesAway) Positioned(left: 0, right: 0, bottom: 0,
           height: bottom!.preferredSize.height,
           child: IgnorePointer(ignoring: scrollCategoriesAway && progress >= 1,
             child: ClipRect(child: Transform.translate(

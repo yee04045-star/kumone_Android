@@ -40,7 +40,7 @@ class SettingsStore extends ChangeNotifier {
   bool verbatim = true;
   LyricsAnnotationMode annotation = LyricsAnnotationMode.off;
   bool unblock = true;
-  bool flowingArtworkBackground = false;
+  bool flowingArtworkBackground = true;
   bool ambient = true;
   bool freezeOutgoingPage = true;
   bool usbExclusive = false;
@@ -158,7 +158,7 @@ class SettingsStore extends ChangeNotifier {
       orElse: () => LyricsAnnotationMode.off,
     );
     unblock = await prefs.getBool('unblock') ?? true;
-    flowingArtworkBackground = await prefs.getBool('flowingArtworkBackground') ?? false;
+    flowingArtworkBackground = await prefs.getBool('flowingArtworkBackground') ?? true;
     ambient = true;
     usbExclusive = await prefs.getBool('usbExclusive') ?? false;
     ambientIntensity = await prefs.getDouble('ambientIntensity') ?? 1.0;

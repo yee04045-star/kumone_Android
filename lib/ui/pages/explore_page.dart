@@ -230,12 +230,16 @@ class _ExplorePageState extends State<ExplorePage> {
         controller: _scrollController,
         slivers: [
           KumoneScrollingTabHeader(
-            pinCategories: false,
+            pinCategories: true,
             title:
                 const Text('精选', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(46),
-              child: SizedBox(
+              child: Padding(
+                padding: EdgeInsets.only(right: MediaQuery.sizeOf(context).width >= 600 &&
+                    (context.watch<SettingsStore?>()?.wideTopTabs ?? false)
+                  ? wideTabWidth(MediaQuery.sizeOf(context)) + 16 : 0),
+                child: SizedBox(
                 height: 46,
                 child: ListView.separated(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
@@ -251,6 +255,7 @@ class _ExplorePageState extends State<ExplorePage> {
                         onTap: () => _selectCategory(categories[i]));
                   },
                 ),
+              ),
               ),
             ),
           ),
