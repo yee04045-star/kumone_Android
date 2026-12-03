@@ -254,8 +254,6 @@ class _ExplorePageState extends State<ExplorePage> {
                   separatorBuilder: (_, __) => const SizedBox(width: 7),
                   itemBuilder: (_, i) {
                     return GlassCategoryChip(menuOptics: true, height: 30,
-                        captureBackdrop: MediaQuery.sizeOf(context).width >= 600 &&
-                          (context.watch<SettingsStore?>()?.wideTopTabs ?? false),
                         label: categories[i],
                         selected: categories[i] == category,
                         onTap: () => _selectCategory(categories[i]));
