@@ -119,7 +119,7 @@ class LibraryPage extends StatelessWidget {
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final itemWidth = constraints.maxWidth;
@@ -306,18 +306,20 @@ class _PlaylistListPageState extends State<_PlaylistListPage> {
                 icon: const Icon(CupertinoIcons.add, size: 24))))),
         ],
       ),
-      body: KumoneLoadingReveal(placeholderPadding: EdgeInsets.only(top: kumoneToolbarInset(context)), child: KumoneGlassRefresh.adaptive(
+      body: KumoneLoadingReveal(grid: true, placeholderPadding: EdgeInsets.only(top: kumoneToolbarInset(context)), child: KumoneGlassRefresh.adaptive(
         onRefresh: _refresh,
-        child: ListView.separated(
+        child: GridView.builder(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
           physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics()),
-          padding: EdgeInsets.only(
-            top: kumoneToolbarInset(context) + 8,
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 190, crossAxisSpacing: 14,
+            mainAxisSpacing: 18, childAspectRatio: .74),
+          padding: EdgeInsets.only(left: 16, right: 16,
+            top: kumoneToolbarInset(context) + 16,
             bottom: KumoneBottomOverlayInset.of(context) + 24,
           ),
           itemCount: playlists.isEmpty ? 1 : playlists.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
           itemBuilder: (_, index) {
             if (playlists.isEmpty) {
               return SizedBox(
@@ -337,48 +339,20 @@ class _PlaylistListPageState extends State<_PlaylistListPage> {
                   notice.showNotice('已取消收藏歌单');
                 } else '删除歌单': () => _deletePlaylistFromList(
                   context, account, playlist.id, playlist.name),
-              }, child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 4,
-              ),
-              leading: Artwork(fadeIn: true, 
-                url: playlist.coverUrl,
-                resolveUrl: () => account.api.playlistCover(playlist.id),
-                size: 52,
-                radius: 10,
-              ),
-              title: KumoneLoadingText(
-                playlist.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                '${playlist.trackCount} 首'
-                '${playlist.creator?.nickname.isNotEmpty == true ? ' · ${playlist.creator!.nickname}' : ''}',
-              ),
-              trailing: widget.subscribed
-                  ? null
-                  : IconButton(
-                      tooltip: '删除歌单',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _deletePlaylistFromList(
-                        context,
-                        account,
-                        playlist.id,
-                        playlist.name,
-                      ),
-                    ),
-              onTap: () => Navigator.of(context).push(
-                kumonePageRoute(
-                  PlaylistPage(
-                    id: playlist.id,
-                    initialCover: playlist.coverUrl,
-                    ownedHeader: !widget.subscribed,
-                  ),
-                ),
-              ),
-            ));
+              }, child: LayoutBuilder(builder: (context, cell) => KumoneInteractive(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).push(kumonePageRoute(
+                  PlaylistPage(id: playlist.id, initialCover: playlist.coverUrl,
+                    ownedHeader: !widget.subscribed))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Artwork(fadeIn: true, url: playlist.coverUrl,
+                    resolveUrl: () => account.api.playlistCover(playlist.id),
+                    size: cell.maxWidth, radius: 14, shadow: false),
+                  const SizedBox(height: 8),
+                  KumoneLoadingText(playlist.name, maxLines: 2,
+                    overflow: TextOverflow.ellipsis, textAlign: TextAlign.start,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                ]))));
           },
         ),
       )),

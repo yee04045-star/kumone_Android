@@ -4,8 +4,9 @@ import 'loading_placeholder.dart';
 
 class KumoneLoadingReveal extends StatefulWidget {
   final Widget child;
+  final bool grid;
   final EdgeInsets placeholderPadding;
-  const KumoneLoadingReveal({super.key, required this.child, this.placeholderPadding = EdgeInsets.zero});
+  const KumoneLoadingReveal({super.key, required this.child, this.grid = false, this.placeholderPadding = EdgeInsets.zero});
   @override State<KumoneLoadingReveal> createState() => _LoadingRevealState();
 }
 class _LoadingRevealState extends State<KumoneLoadingReveal> {
@@ -18,6 +19,6 @@ class _LoadingRevealState extends State<KumoneLoadingReveal> {
     });
   }
   @override Widget build(BuildContext context) => ready ? widget.child
-      : Padding(padding: widget.placeholderPadding, child: const KumoneLoadingPlaceholder());
+      : Padding(padding: widget.placeholderPadding, child: KumoneLoadingPlaceholder(grid: widget.grid));
   @override void dispose() { timer?.cancel(); super.dispose(); }
 }
