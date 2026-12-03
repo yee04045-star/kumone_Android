@@ -16,9 +16,7 @@ class GlassScrollEdge extends StatelessWidget {
             colors: [Colors.transparent, Colors.white]).createShader(rect),
           child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 1.2, sigmaY: 1.2),
             child: const SizedBox.expand())),
-        DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-          colors: [Theme.of(context).colorScheme.surface.withValues(alpha: 0),
-            Theme.of(context).colorScheme.surface.withValues(alpha: .85)]))),
+
       ])))),
   ]);
 }
