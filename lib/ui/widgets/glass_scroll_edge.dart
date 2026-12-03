@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 /// Edge treatment above glass, never a saveLayer around refractive children.
@@ -7,16 +6,11 @@ class GlassScrollEdge extends StatelessWidget {
   final Widget child;
   const GlassScrollEdge({super.key, required this.enabled, required this.child});
   @override
-  Widget build(BuildContext context) => Stack(children: [
-    Positioned.fill(child: child),
-    if (enabled) Positioned(right: 0, top: 0, bottom: 0, width: 20,
-      child: IgnorePointer(child: ClipRect(child: Stack(fit: StackFit.expand, children: [
-        ShaderMask(blendMode: BlendMode.dstIn,
-          shaderCallback: (rect) => const LinearGradient(
-            colors: [Colors.transparent, Colors.white]).createShader(rect),
-          child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 1.2, sigmaY: 1.2),
-            child: const SizedBox.expand())),
-
-      ])))),
-  ]);
+  Widget build(BuildContext context) => enabled ? ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (rect) {
+      final edge = (48 / rect.width).clamp(0.0, 1.0);
+      return LinearGradient(stops: [0, 1 - edge, 1],
+        colors: const [Colors.white, Colors.white, Colors.transparent]).createShader(rect);
+    }, child: child) : child;
 }

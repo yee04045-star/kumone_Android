@@ -59,6 +59,7 @@ class KumoneLiquidSurface extends StatelessWidget {
   final double? blur;
   final bool interactive;
   final bool liteGlass;
+  final bool? useImpellerBackdrop;
   final double revealProgress;
 
   const KumoneLiquidSurface({
@@ -70,6 +71,7 @@ class KumoneLiquidSurface extends StatelessWidget {
     this.blur,
     this.interactive = true,
     this.liteGlass = false,
+    this.useImpellerBackdrop,
     this.revealProgress = 1,
   });
 
@@ -79,6 +81,7 @@ class KumoneLiquidSurface extends StatelessWidget {
     final dark = brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return LiquidGlassLens(
+      useImpellerBackdrop: useImpellerBackdrop,
       touch:
           reduceMotion || !interactive
               ? null : const LiquidGlassTouch(flex: LiquidGlassFlex()),

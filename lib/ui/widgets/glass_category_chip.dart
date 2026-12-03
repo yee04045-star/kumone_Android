@@ -9,6 +9,7 @@ class GlassCategoryChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool menuOptics;
+  final bool captureBackdrop;
   final double height;
   const GlassCategoryChip(
       {super.key,
@@ -16,6 +17,7 @@ class GlassCategoryChip extends StatelessWidget {
       required this.selected,
       required this.onTap,
       this.menuOptics = false,
+      this.captureBackdrop = false,
       this.height = 38});
 
   @override
@@ -33,6 +35,7 @@ class GlassCategoryChip extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 220),
         child: KumoneLiquidSurface(
+          useImpellerBackdrop: captureBackdrop ? false : null,
           interactive: false,
           radius: 20,
           blur: settings?.songMenuBlur ?? (selected ? 8 : 16),
