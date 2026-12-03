@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Edge treatment above glass, never a saveLayer around refractive children.
+/// Transparent edge fade; children must not use live backdrop refraction.
 class GlassScrollEdge extends StatelessWidget {
   final bool enabled;
   final Widget child;
