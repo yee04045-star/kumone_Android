@@ -320,6 +320,10 @@ class SettingsPage extends StatelessWidget {
 
 
               if (!settings.wideTopTabs) ...[
+              KumoneGlassSwitchTile(title: const Text('功能栏不收缩'),
+                subtitle: const Text('侧边功能栏始终展开，不收缩为搜索按钮'),
+                value: settings.keepSideNavigationExpanded,
+                onChanged: settings.setKeepSideNavigationExpanded),
               KumoneGlassSwitchTile(
                 title: const Text('功能栏位于左侧'),
                 subtitle: const Text('关闭时位于右侧；搜索始终单独显示'),

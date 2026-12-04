@@ -194,7 +194,7 @@ class _AppShellState extends State<AppShell> {
     final settings = context.watch<SettingsStore>();
     return KumoneGlassSideNavigation(
       selectedIndex: tab, onChanged: _setTab,
-      expanded: _navigationExpanded,
+      expanded: settings.keepSideNavigationExpanded || _navigationExpanded,
       onExpand: () => setState(() => _navigationExpanded = true),
       onLeft: settings.sideNavigationOnLeft,
       scale: settings.sideNavigationScale,

@@ -162,7 +162,9 @@ List<Color> sampleArtworkMesh(Uint8List rgba, int width, int height) {
       for (var y = 0; y < height; y++) {
         for (var x = 0; x < width; x++) {
           final i = (y * width + x) * 4;
-          final weight = math.exp(-((x-cx)*(x-cx)+(y-cy)*(y-cy)) /
+          final pixel = HSVColor.fromColor(Color.fromARGB(255, rgba[i], rgba[i+1], rgba[i+2]));
+          final chromaWeight = .22 + .78 * pixel.saturation;
+          final weight = chromaWeight * math.exp(-((x-cx)*(x-cx)+(y-cy)*(y-cy)) /
             (2*sigma*sigma)) * rgba[i+3] / 255;
           red += rgba[i]*weight; green += rgba[i+1]*weight;
           blue += rgba[i+2]*weight; total += weight;

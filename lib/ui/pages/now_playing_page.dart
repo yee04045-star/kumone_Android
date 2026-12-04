@@ -613,9 +613,96 @@ class _ArtworkColors {
 
 class _ArtworkPalette {
   static _ArtworkColors extract(Uint8List rgba, int width, int height) {
-    final palette = ArtworkPalette.extract(rgba, width, height);
-    return _ArtworkColors(primary: palette.primary, secondary: palette.secondary,
-      representatives: palette.representatives,
+    if (width <= 0 || height <= 0 || rgba.length < width * height * 4) {
+      return _ArtworkColors.fallback;
+    }
+
+    final samples =
+        <({double hue, double saturation, double brightness, double weight})>[];
+
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final offset = (y * width + x) * 4;
+        final alpha = rgba[offset + 3] / 255.0;
+        if (alpha <= .1) continue;
+
+        final color = Color.fromARGB(
+          255,
+          rgba[offset],
+          rgba[offset + 1],
+          rgba[offset + 2],
+        );
+        final hsv = HSVColor.fromColor(color);
+        final saturation = hsv.saturation;
+        final brightness = hsv.value;
+        final weight = math.max(
+          saturation * (1 - (brightness - .55).abs()),
+          .01,
+        );
+        samples.add((
+          hue: hsv.hue / 360.0,
+          saturation: saturation,
+          brightness: brightness,
+          weight: weight,
+        ));
+      }
+    }
+
+    if (samples.isEmpty) return _ArtworkColors.fallback;
+
+    // Choose by image coverage before saturation. Small vivid accents must
+    // not repaint a largely monochrome cover; unrelated hues must not cancel.
+    final bins = List.generate(12, (_) => <({double hue, double saturation, double brightness, double weight})>[]);
+    var neutralCount = 0;
+    for (final sample in samples) {
+      if (sample.saturation < .16 || sample.brightness < .08 || sample.brightness > .97) {
+        neutralCount++;
+      } else {
+        bins[(sample.hue * 12).floor() % 12].add(sample);
+      }
+    }
+    final dominant = bins.reduce((a, b) => a.length >= b.length ? a : b);
+    final monochrome = neutralCount / samples.length > .78;
+    final selected = monochrome || dominant.isEmpty ? samples : dominant;
+    final keep = selected.length;
+
+    var sinSum = 0.0;
+    var cosSum = 0.0;
+    var satSum = 0.0;
+    var brightSum = 0.0;
+    var weightSum = 0.0;
+    for (final sample in selected.take(keep)) {
+      final angle = sample.hue * math.pi * 2;
+      sinSum += math.sin(angle) * sample.weight;
+      cosSum += math.cos(angle) * sample.weight;
+      satSum += sample.saturation * sample.weight;
+      brightSum += sample.brightness * sample.weight;
+      weightSum += sample.weight;
+    }
+
+    if (weightSum <= 0) return _ArtworkColors.fallback;
+
+    var hue = math.atan2(sinSum, cosSum) / (math.pi * 2);
+    if (hue < 0) hue += 1;
+    final saturation = monochrome ? 0.0 : math.min(satSum / weightSum, .60);
+    final brightness = brightSum / weightSum;
+
+    final primary = HSVColor.fromAHSV(
+      1,
+      hue * 360,
+      saturation,
+      brightness.clamp(.32, .50).toDouble(),
+    ).toColor();
+    final secondary = HSVColor.fromAHSV(
+      1,
+      ((hue + .06) % 1) * 360,
+      math.min(saturation * 1.1, .80),
+      (brightness * .50).clamp(.12, .26).toDouble(),
+    ).toColor();
+
+    final flowingPalette = ArtworkPalette.extract(rgba, width, height);
+    return _ArtworkColors(primary: primary, secondary: secondary,
+      representatives: flowingPalette.representatives,
       meshColors: sampleArtworkMesh(rgba, width, height));
   }
 }
@@ -2204,7 +2291,8 @@ class _SmoothFlowingLineState extends State<_SmoothFlowingLine>
         painter: _FlowingWordPainter(widget.line, widget.playbackMs, widget.fontSize,
           Directionality.of(context), MediaQuery.textScalerOf(context),
           clock: clock, livePosition: () => position,
-          glowEnabled: context.watch<SettingsStore>().cjkGlow),
+          glowEnabled: context.watch<SettingsStore>().cjkGlow,
+          inheritedStyle: DefaultTextStyle.of(context).style),
         child: Text(widget.line.words.map((word) => word.text).join(),
           style: TextStyle(color: Colors.transparent, fontSize: widget.fontSize,
             height: 1.3, fontWeight: FontWeight.w800))))));
@@ -2220,12 +2308,13 @@ class _FlowingWordPainter extends CustomPainter {
   final TextScaler scaler;
   final int Function()? livePosition;
   final bool glowEnabled;
+  final TextStyle inheritedStyle;
   _FlowingWordPainter(this.line, this.playbackMs, this.fontSize, this.direction, this.scaler,
-    {Listenable? clock, this.livePosition, this.glowEnabled = false}) : super(repaint: clock);
+    {Listenable? clock, this.livePosition, this.glowEnabled = false, this.inheritedStyle = const TextStyle()}) : super(repaint: clock);
   @override
   void paint(Canvas canvas, Size size) {
     final text = line.words.map((word) => word.text).join();
-    final style = TextStyle(fontSize: fontSize, height: 1.3, fontWeight: FontWeight.w800);
+    final style = inheritedStyle.copyWith(fontSize: fontSize, height: 1.3, fontWeight: FontWeight.w800);
     final painter = TextPainter(text: TextSpan(text: text,
       style: style.copyWith(color: Colors.white.withValues(alpha: .25))),
       textDirection: direction, textScaler: scaler)..layout(maxWidth: size.width);
@@ -2291,7 +2380,7 @@ class _FlowingWordPainter extends CustomPainter {
   @override
   bool shouldRepaint(_FlowingWordPainter old) => line != old.line || playbackMs != old.playbackMs ||
     fontSize != old.fontSize || direction != old.direction || scaler != old.scaler ||
-    glowEnabled != old.glowEnabled;
+    glowEnabled != old.glowEnabled || inheritedStyle != old.inheritedStyle;
 }
 
 class _FuriganaSegmentView extends StatelessWidget {

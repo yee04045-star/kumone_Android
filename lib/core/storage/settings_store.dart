@@ -85,7 +85,14 @@ class SettingsStore extends ChangeNotifier {
   double sideNavigationPosition = .8;
   double sideNavigationExpandedPosition = .8;
   bool sideNavigationOnLeft = false;
+  bool keepSideNavigationExpanded = false;
   bool wideTopTabs = true;
+  Future<void> setKeepSideNavigationExpanded(bool value) async {
+    await prefs.setBool('keepSideNavigationExpanded', value);
+    keepSideNavigationExpanded = value;
+    notifyListeners();
+  }
+
   Future<void> setWideTopTabs(bool value) async {
     wideTopTabs = value;
     notifyListeners();
@@ -118,6 +125,7 @@ class SettingsStore extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    keepSideNavigationExpanded = await prefs.getBool('keepSideNavigationExpanded') ?? false;
     flowingWordHighlight = await prefs.getBool('flowingWordHighlight') ?? true;
     wideTopTabs = await prefs.getBool('wideTopTabs') ?? true;
     final custom = await prefs.getInt('customAccent');

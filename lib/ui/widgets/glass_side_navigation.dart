@@ -274,7 +274,7 @@ class _KumoneGlassSideNavigationState extends State<KumoneGlassSideNavigation> {
           refractionIndex: optics.refractionIndex,
           refractionWidth: optics.refractionWidth,
           // The same magnifier strength as the bottom tab, now along Y.
-          magnification: optics.magnifierPill.magnification,
+          magnification: 1,
           dispersion: optics.dispersion,
         );
         return Stack(clipBehavior: Clip.none, children: [
