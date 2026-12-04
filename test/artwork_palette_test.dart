@@ -2,8 +2,39 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kumone_flutter/ui/widgets/artwork_palette.dart';
+import 'package:kumone_flutter/ui/widgets/flowing_artwork_background.dart';
 
 void main() {
+  test('mesh preserves cover color positions and has safe transparent fallback', () {
+    final bytes = Uint8List(32 * 32 * 4);
+    for (var y = 0; y < 32; y++) {
+      for (var x = 0; x < 32; x++) {
+        final i = (y * 32 + x) * 4;
+        bytes[i] = x < 16 ? 240 : 20;
+        bytes[i + 2] = x < 16 ? 20 : 240;
+        bytes[i + 3] = 255;
+      }
+    }
+    final mesh = sampleArtworkMesh(bytes, 32, 32);
+    expect(mesh, hasLength(81));
+    expect(mesh[36].r, greaterThan(mesh[36].b));
+    expect(mesh[44].b, greaterThan(mesh[44].r));
+    expect(sampleArtworkMesh(Uint8List(4), 1, 1).length, 81);
+    expect(sampleArtworkMesh(Uint8List(0), 0, 0), isEmpty);
+  });
+  testWidgets('mesh background paints and releases its animation', (tester) async {
+    await tester.pumpWidget(const Directionality(textDirection: TextDirection.ltr,
+      child: FlowingArtworkBackground(primary: Colors.blue, secondary: Colors.black,
+        meshColors: <Color>[Colors.blue, Colors.red])));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(Directionality(textDirection: TextDirection.ltr,
+      child: FlowingArtworkBackground(primary: Colors.blue, secondary: Colors.black,
+        meshColors: List.filled(81, Colors.blue))));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
   ArtworkPalette palette(List<(Color, int)> regions) {
     final bytes = <int>[];
     for (final (color, count) in regions) {

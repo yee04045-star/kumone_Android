@@ -463,7 +463,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                   ? FlowingArtworkBackground(primary: _artworkColors.primary,
                       secondary: _artworkColors.secondary,
                       cacheKey: _artworkKey ?? track.id.toString(),
-                      representatives: _artworkColors.representatives)
+                      representatives: _artworkColors.representatives,
+                      meshColors: _artworkColors.meshColors)
                   : _ArtworkBackdrop(colors: _artworkColors),
             ),
             SafeArea(
@@ -588,8 +589,9 @@ class _ArtworkColors {
   final Color primary;
   final Color secondary;
   final List<Color> representatives;
+  final List<Color> meshColors;
 
-  const _ArtworkColors({required this.primary, required this.secondary, this.representatives = const []});
+  const _ArtworkColors({required this.primary, required this.secondary, this.representatives = const [], this.meshColors = const []});
 
   static const fallback = _ArtworkColors(
     primary: Color(0xFF292933),
@@ -601,6 +603,7 @@ class _ArtworkColors {
       other is _ArtworkColors &&
       other.primary.toARGB32() == primary.toARGB32() &&
       other.secondary.toARGB32() == secondary.toARGB32() &&
+      identical(other.meshColors, meshColors) &&
       other.representatives.length == representatives.length &&
       List.generate(representatives.length, (i) => other.representatives[i] == representatives[i]).every((same) => same);
 
@@ -612,7 +615,8 @@ class _ArtworkPalette {
   static _ArtworkColors extract(Uint8List rgba, int width, int height) {
     final palette = ArtworkPalette.extract(rgba, width, height);
     return _ArtworkColors(primary: palette.primary, secondary: palette.secondary,
-      representatives: palette.representatives);
+      representatives: palette.representatives,
+      meshColors: sampleArtworkMesh(rgba, width, height));
   }
 }
 
