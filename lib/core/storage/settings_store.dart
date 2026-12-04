@@ -37,6 +37,7 @@ class SettingsStore extends ChangeNotifier {
   NowPlayingMode nowPlaying = NowPlayingMode.immersive;
   String quality = 'exhigh';
   bool translation = true;
+  bool flowingWordHighlight = true;
   bool verbatim = true;
   LyricsAnnotationMode annotation = LyricsAnnotationMode.off;
   bool unblock = true;
@@ -117,6 +118,7 @@ class SettingsStore extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    flowingWordHighlight = await prefs.getBool('flowingWordHighlight') ?? true;
     wideTopTabs = await prefs.getBool('wideTopTabs') ?? true;
     final custom = await prefs.getInt('customAccent');
     customAccent = custom == null ? null : Color(custom).withValues(alpha: 1);
@@ -394,6 +396,12 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setLyricsAnnotation(LyricsAnnotationMode value) async {
     annotation = value;
     await prefs.setString('lyricsAnnotation', value.name);
+    notifyListeners();
+  }
+
+  Future<void> setFlowingWordHighlight(bool value) async {
+    await prefs.setBool('flowingWordHighlight', value);
+    flowingWordHighlight = value;
     notifyListeners();
   }
 

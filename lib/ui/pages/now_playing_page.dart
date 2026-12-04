@@ -1209,6 +1209,12 @@ class _ThreeLineLyricPreview extends StatelessWidget {
             .activeIndex(player.position)
             ?.clamp(0, parsed.lines.length - 1) ??
         0;
+    final currentLine = parsed.lines[active];
+    final endMs = currentLine.words.isNotEmpty
+      ? currentLine.words.map((word) => word.endMs).reduce(math.max)
+      : (active + 1 < parsed.lines.length
+          ? parsed.lines[active + 1].startMs : player.duration.inMilliseconds);
+    final scrollDuration = math.max(1, endMs - currentLine.startMs);
     final rows = <LyricLine?>[
       active > 0 ? parsed.lines[active - 1] : null,
       parsed.lines[active],
@@ -1232,12 +1238,10 @@ class _ThreeLineLyricPreview extends StatelessWidget {
                     rows[i]!.text,
                     scrollEnabled: i == 1,
                     playbackProgress: i == 1
-                      ? ((player.position.inMilliseconds - parsed.lines[active].startMs) /
-                          math.max(1, (active + 1 < parsed.lines.length
-                            ? parsed.lines[active + 1].startMs
-                            : player.duration.inMilliseconds) - parsed.lines[active].startMs))
-                          .clamp(0.0, 1.0)
+                      ? ((player.position.inMilliseconds - currentLine.startMs) / scrollDuration).clamp(0.0, 1.0)
                       : null,
+                    playbackDurationMs: i == 1 ? scrollDuration : null,
+                    playbackRunning: i == 1 && player.isPlaying,
                     startPause: Duration.zero,
                     pixelsPerSecond: 46,
                     textAlign: TextAlign.center,
@@ -2203,6 +2207,11 @@ class _KaraokeLineText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.watch<SettingsStore>().flowingWordHighlight &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      return _SmoothFlowingLine(line: line, playbackMs: playbackMs,
+        fontSize: fontSize, playing: context.watch<PlayerController?>()?.isPlaying ?? false);
+    }
     final spans = <TextSpan>[];
     final glowEnabled = context.watch<SettingsStore>().cjkGlow &&
         !MediaQuery.disableAnimationsOf(context);
@@ -2246,6 +2255,124 @@ class _KaraokeLineText extends StatelessWidget {
     }
     return Text.rich(TextSpan(children: spans), softWrap: true);
   }
+}
+
+class _SmoothFlowingLine extends StatefulWidget {
+  final LyricLine line;
+  final int playbackMs;
+  final double fontSize;
+  final bool playing;
+  const _SmoothFlowingLine({required this.line, required this.playbackMs,
+    required this.fontSize, required this.playing});
+  @override
+  State<_SmoothFlowingLine> createState() => _SmoothFlowingLineState();
+}
+
+class _SmoothFlowingLineState extends State<_SmoothFlowingLine>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController clock = AnimationController(vsync: this,
+    duration: const Duration(seconds: 1));
+  final Stopwatch elapsed = Stopwatch();
+  int anchor = 0;
+  bool visible = true;
+  int get position => anchor + (widget.playing && visible ? elapsed.elapsedMilliseconds : 0);
+  void sync() {
+    anchor = widget.playbackMs;
+    elapsed.reset();
+    if (widget.playing && visible) {
+      elapsed.start();
+      if (!clock.isAnimating) clock.repeat();
+    } else {
+      elapsed.stop(); clock.stop();
+    }
+  }
+  @override
+  void initState() { super.initState(); sync(); }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    visible = TickerMode.valuesOf(context).enabled;
+    sync();
+  }
+  @override
+  void didUpdateWidget(_SmoothFlowingLine old) {
+    super.didUpdateWidget(old);
+    if (old.playbackMs != widget.playbackMs || old.playing != widget.playing ||
+        old.line != widget.line) { sync(); }
+  }
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(child: LayoutBuilder(
+    builder: (context, bounds) => Semantics(label: widget.line.text,
+      child: CustomPaint(size: Size(bounds.maxWidth, 0),
+        painter: _FlowingWordPainter(widget.line, widget.playbackMs, widget.fontSize,
+          Directionality.of(context), MediaQuery.textScalerOf(context),
+          clock: clock, livePosition: () => position),
+        child: Text(widget.line.words.map((word) => word.text).join(),
+          style: TextStyle(color: Colors.transparent, fontSize: widget.fontSize,
+            height: 1.3, fontWeight: FontWeight.w800))))));
+  @override
+  void dispose() { elapsed.stop(); clock.dispose(); super.dispose(); }
+}
+
+class _FlowingWordPainter extends CustomPainter {
+  final LyricLine line;
+  final int playbackMs;
+  final double fontSize;
+  final TextDirection direction;
+  final TextScaler scaler;
+  final int Function()? livePosition;
+  _FlowingWordPainter(this.line, this.playbackMs, this.fontSize, this.direction, this.scaler,
+    {Listenable? clock, this.livePosition}) : super(repaint: clock);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final text = line.words.map((word) => word.text).join();
+    final style = TextStyle(fontSize: fontSize, height: 1.3, fontWeight: FontWeight.w800);
+    final painter = TextPainter(text: TextSpan(text: text,
+      style: style.copyWith(color: Colors.white.withValues(alpha: .25))),
+      textDirection: direction, textScaler: scaler)..layout(maxWidth: size.width);
+    painter.paint(canvas, Offset.zero);
+    final bright = TextPainter(text: TextSpan(text: text, style: style.copyWith(color: Colors.white)),
+      textDirection: direction, textScaler: scaler)..layout(maxWidth: size.width);
+    var offset = 0;
+    for (final word in line.words) {
+      final end = offset + word.text.length;
+      final progress = (((livePosition?.call() ?? playbackMs) - word.startMs) /
+        math.max(1, word.endMs - word.startMs)).clamp(0.0, 1.0);
+      final boxes = painter.getBoxesForSelection(TextSelection(baseOffset: offset, extentOffset: end));
+      final totalWidth = boxes.fold<double>(0, (sum, box) => sum + box.toRect().width);
+      var covered = progress * totalWidth;
+      for (final box in boxes) {
+        final rect = box.toRect();
+        final amount = covered.clamp(0.0, rect.width);
+        if (amount > 0) {
+          canvas.save();
+          canvas.clipRect(rect);
+          canvas.saveLayer(rect, Paint());
+          bright.paint(canvas, Offset.zero);
+          final edge = (fontSize * .22).clamp(2.0, 12.0);
+          final x = box.direction == TextDirection.rtl ? rect.right - amount : rect.left + amount;
+          final mask = box.direction == TextDirection.rtl
+            ? LinearGradient(colors: const [Colors.transparent, Colors.white],
+                begin: Alignment.centerLeft, end: Alignment.centerRight)
+              .createShader(Rect.fromLTRB(x - edge, rect.top, x + edge, rect.bottom))
+            : LinearGradient(colors: const [Colors.white, Colors.transparent],
+                begin: Alignment.centerLeft, end: Alignment.centerRight)
+              .createShader(Rect.fromLTRB(x - edge, rect.top, x + edge, rect.bottom));
+          canvas.drawRect(rect, Paint()..blendMode = BlendMode.dstIn
+            ..shader = progress >= 1 ? null : mask
+            ..color = Colors.white);
+          canvas.restore();
+          canvas.restore();
+        }
+        covered -= rect.width;
+      }
+      offset = end;
+    }
+    painter.dispose(); bright.dispose();
+  }
+  @override
+  bool shouldRepaint(_FlowingWordPainter old) => line != old.line || playbackMs != old.playbackMs ||
+    fontSize != old.fontSize || direction != old.direction || scaler != old.scaler;
 }
 
 class _FuriganaSegmentView extends StatelessWidget {

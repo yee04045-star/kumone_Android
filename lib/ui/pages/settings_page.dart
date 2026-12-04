@@ -496,6 +496,10 @@ class SettingsPage extends StatelessWidget {
               ),
               KumoneGlassSwitchTile(title: const Text('逐词歌词高亮'),
                 value: settings.verbatim, onChanged: settings.setVerbatim),
+              KumoneGlassSwitchTile(title: const Text('流动式逐词高亮'),
+                subtitle: const Text('高亮在文字内部平滑推进，需要逐词时间戳'),
+                value: settings.flowingWordHighlight,
+                onChanged: settings.setFlowingWordHighlight),
               RadioGroup<LyricsAnnotationMode>(
                 groupValue: settings.annotation,
                 onChanged: (value) {

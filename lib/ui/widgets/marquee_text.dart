@@ -12,9 +12,11 @@ class MarqueeText extends StatefulWidget {
   final bool scrollEnabled;
   final Duration startPause;
   final double? playbackProgress;
+  final int? playbackDurationMs;
+  final bool playbackRunning;
   const MarqueeText(this.text,
       {super.key, this.style, this.textAlign = TextAlign.start, this.pixelsPerSecond = 28,
-      this.scrollEnabled = true, this.playbackProgress, this.startPause = const Duration(seconds: 3)});
+      this.scrollEnabled = true, this.playbackProgress, this.playbackDurationMs, this.playbackRunning = false, this.startPause = const Duration(seconds: 3)});
   @override
   State<MarqueeText> createState() => _MarqueeTextState();
 }
@@ -22,6 +24,22 @@ class MarqueeText extends StatefulWidget {
 class _MarqueeTextState extends State<MarqueeText>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(vsync: this);
+  final Stopwatch _playbackClock = Stopwatch();
+  @override
+  void didUpdateWidget(MarqueeText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.playbackProgress != widget.playbackProgress ||
+        oldWidget.text != widget.text || oldWidget.playbackRunning != widget.playbackRunning) {
+      _playbackClock.reset();
+    }
+  }
+  double? get _liveProgress {
+    final progress = widget.playbackProgress;
+    if (progress == null) return null;
+    final duration = widget.playbackDurationMs;
+    return (progress + (widget.playbackRunning && duration != null && duration > 0
+      ? _playbackClock.elapsedMilliseconds / duration : 0)).clamp(0.0, 1.0);
+  }
   Timer? _pause;
   String _signature = '';
   int _generation = 0;
@@ -33,7 +51,15 @@ class _MarqueeTextState extends State<MarqueeText>
     _pause?.cancel();
     _controller.stop();
     _controller.value = 0;
-    if (distance <= 0 || widget.playbackProgress != null) return;
+    if (distance <= 0) { _playbackClock.stop(); return; }
+    if (widget.playbackProgress != null) {
+      if (widget.playbackRunning && widget.playbackDurationMs != null) {
+        _playbackClock.start();
+        _controller.duration = const Duration(seconds: 1);
+        _controller.repeat();
+      } else { _playbackClock.stop(); }
+      return;
+    }
     void cycle() {
       _pause = Timer(widget.startPause, () async {
         if (!mounted || generation != _generation) return;
@@ -76,7 +102,7 @@ class _MarqueeTextState extends State<MarqueeText>
         final travel = timing == null ? distance : timing.distance.clamp(distance, double.infinity);
         // Configure after layout, without marking widgets dirty during build.
         final signature =
-            '${widget.text}|$style|${constraints.maxWidth}|$reduce|$direction|$travel';
+            '${widget.text}|$style|${constraints.maxWidth}|$reduce|$direction|$travel|${widget.playbackRunning}|${widget.playbackDurationMs}';
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             timing?.report('title', distance);
@@ -88,7 +114,7 @@ class _MarqueeTextState extends State<MarqueeText>
             child: Text(widget.text, style: style, maxLines: 1,
               overflow: TextOverflow.ellipsis, textAlign: widget.textAlign));
         }
-        final progress = widget.playbackProgress?.clamp(0.0, 1.0);
+
         return Semantics(
             label: widget.text,
             child: ExcludeSemantics(
@@ -97,7 +123,9 @@ class _MarqueeTextState extends State<MarqueeText>
                   height: height,
                   child: AnimatedBuilder(
                     animation: _controller,
-                    builder: (_, __) => ScrollTextEdges(
+                    builder: (_, __) {
+                      final progress = _liveProgress;
+                      return ScrollTextEdges(
                       left: (distance * (progress ?? _controller.value) / 14).clamp(0.0, 1.0),
                       right: (distance * (1 - (progress ?? _controller.value)) / 14).clamp(0.0, 1.0),
                       child: OverflowBox(
@@ -108,7 +136,8 @@ class _MarqueeTextState extends State<MarqueeText>
                           offset: Offset(-distance * (progress ?? _controller.value), 0),
                           child: Text(widget.text,
                               style: style, maxLines: 1, softWrap: false)),
-                    )), 
+                    ));
+                    }, 
                   )),
             )));
       });
@@ -116,6 +145,7 @@ class _MarqueeTextState extends State<MarqueeText>
   void dispose() {
     ++_generation;
     _pause?.cancel();
+    _playbackClock.stop();
     _controller.dispose();
     super.dispose();
   }

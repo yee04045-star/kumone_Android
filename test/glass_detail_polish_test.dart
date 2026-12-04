@@ -45,6 +45,25 @@ void main() {
     settings.verbatim = true;
     settings.previewLyricFontScale(.8);
     await tester.pump();
+    // The default flowing renderer uses painted glyphs and a transparent
+    // Text for layout; it must respect the same immersive font scale.
+    expect(settings.flowingWordHighlight, isTrue);
+    final flowing = find.byWidgetPredicate((widget) => widget is Text &&
+        widget.data == '歌声' && widget.style?.color == Colors.transparent);
+    expect(flowing, findsOneWidget);
+    expect(tester.widget<Text>(flowing).style!.fontSize, closeTo(20.8, .001));
+    final paint = find.ancestor(of: flowing, matching: find.byType(CustomPaint)).first;
+    expect(tester.widget<CustomPaint>(paint).painter, isNotNull);
+    final smallHeight = tester.getSize(paint).height;
+    settings.previewLyricFontScale(1.8);
+    await tester.pump();
+    expect(tester.widget<Text>(flowing).style!.fontSize, closeTo(46.8, .001));
+    expect(tester.getSize(paint).height, greaterThan(smallHeight));
+    expect(tester.takeException(), isNull);
+    // Keep checking the original renderer when the user disables flowing mode.
+    await settings.setFlowingWordHighlight(false);
+    settings.previewLyricFontScale(.8);
+    await tester.pump();
     final karaoke = tester
         .widgetList<Text>(find.byType(Text))
         .firstWhere((t) => t.textSpan != null);
