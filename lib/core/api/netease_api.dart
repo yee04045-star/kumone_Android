@@ -512,10 +512,19 @@ class NeteaseApi {
       throw const NeteaseException('歌手 ID 无效');
     }
 
-    // The original client uses an unencrypted browser form for this write.
-    // EAPI is rejected by risk control; WEAPI is not the same transport.
     await c.plainPost('/artist/${subscribe ? 'sub' : 'unsub'}', {
       'artistId': '$id',
+      'artistIds': '[$id]',
+    });
+  }
+
+  Future<void> subscribeArtistFromDetail(int id, bool subscribe) async {
+    if (id <= 0) {
+      throw const NeteaseException('歌手 ID 无效');
+    }
+
+    await c.weapi('/artist/${subscribe ? 'sub' : 'unsub'}', {
+      'artistId': id,
       'artistIds': '[$id]',
     });
   }

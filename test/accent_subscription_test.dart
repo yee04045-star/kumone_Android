@@ -1,3 +1,6 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:kumone_flutter/ui/widgets/common.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,7 +53,7 @@ void main() {
   });
 
   test(
-      'artist writes use original plain form; playlist writes use desktop EAPI',
+      'artist writes use authenticated WEAPI; playlist writes use desktop EAPI',
       () async {
     final client = NeteaseClient.instance;
     await client.setCookies({'MUSIC_U': 'test-session', '__csrf': 'test-csrf'});
@@ -62,11 +65,12 @@ void main() {
     client.dio.interceptors.add(interceptor);
     addTearDown(() => client.dio.interceptors.remove(interceptor));
     for (final subscribe in [true, false]) {
-      await NeteaseApi.instance.subscribeArtist(123, subscribe);
+      await NeteaseApi.instance.subscribeArtistFromDetail(123, subscribe);
       final artist = requests.last;
-      expect(artist.uri.path, '/api/artist/${subscribe ? 'sub' : 'unsub'}');
+      expect(artist.uri.path, '/weapi/artist/${subscribe ? 'sub' : 'unsub'}');
       expect(artist.method, 'POST');
-      expect(artist.data, {'artistId': '123', 'artistIds': '[123]'});
+      expect(artist.data, contains('params'));
+      expect(artist.data, contains('encSecKey'));
       expect(artist.headers['Cookie'], contains('MUSIC_U=test-session'));
       await NeteaseApi.instance.subscribePlaylist(456, subscribe);
       final playlist = requests.last;
@@ -77,6 +81,47 @@ void main() {
       expect(playlist.headers['Cookie'], contains('os=pc'));
     }
     expect(requests.length, 4);
+    await NeteaseApi.instance.subscribeArtist(123, false);
+    expect(requests.last.uri.path, '/api/artist/unsub');
+    expect(requests.last.data, {'artistId': '123', 'artistIds': '[123]'});
+  });
+
+  testWidgets('playlist and album menus follow the current collection state',
+      (tester) async {
+    final settings = SettingsStore();
+    for (final playlist in [true, false]) {
+      final kind = playlist ? '歌单' : '专辑';
+      var collected = false;
+      var actions = 0;
+      late StateSetter refresh;
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: settings,
+        child: MaterialApp(home: Scaffold(body: Center(child: StatefulBuilder(
+          builder: (context, setState) {
+            refresh = setState;
+            return CollectionActionMenu(id: 42, playlist: playlist,
+              collected: collected,
+              onCollect: () async {
+                actions++;
+                refresh(() => collected = !collected);
+              },
+              child: const SizedBox(width: 36, height: 36, child: Icon(Icons.bookmark)),
+            );
+          },
+        )))),
+      ));
+      for (final expected in ['收藏$kind', '取消收藏', '收藏$kind']) {
+        await tester.longPress(find.byType(CollectionActionMenu));
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+        expect(find.text(expected == '取消收藏' ? '收藏$kind' : '取消收藏'), findsNothing);
+        await tester.tap(find.text(expected));
+        await tester.pumpAndSettle();
+      }
+      expect(actions, 3);
+      await tester.pumpWidget(const SizedBox());
+    }
+    settings.dispose();
   });
 
   test('artist business failure propagates instead of reporting success',
@@ -88,7 +133,7 @@ void main() {
     });
     client.dio.interceptors.add(interceptor);
     addTearDown(() => client.dio.interceptors.remove(interceptor));
-    await expectLater(NeteaseApi.instance.subscribeArtist(123, true),
+    await expectLater(NeteaseApi.instance.subscribeArtistFromDetail(123, true),
         throwsA(isA<NeteaseException>()));
   });
 }

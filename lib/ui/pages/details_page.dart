@@ -301,12 +301,9 @@ class _PlaylistPageState extends State<PlaylistPage>
                                     width: 36,
                                     height: 36,
                                     child: CollectionActionMenu(id: widget.id, playlist: true, circularFocus: true,
+                                      collected: playlist.subscribed || account.subscribedPlaylists.any((item) => item.id == playlist.id),
                                       onCollect: () async {
                                         if (_busySubscription) return;
-                                        if (playlist.subscribed || account.subscribedPlaylists.any((item) => item.id == playlist.id)) {
-                                          context.read<PlayerController>().showNotice('已收藏歌单');
-                                          return;
-                                        }
                                         await _togglePlaylistSubscription(account, playlist);
                                       }, child: KumoneGlassIconButton(fadeIn: true, 
                                       tooltip: playlist.subscribed ? '取消收藏歌单' : '收藏歌单',
@@ -752,12 +749,9 @@ class _AlbumPageState extends State<AlbumPage> {
                                   width: 36,
                                   height: 36,
                                   child: CollectionActionMenu(id: widget.id, playlist: false, circularFocus: true,
+                                    collected: subscribed,
                                     onCollect: () async {
                                       if (subscriptionBusy) return;
-                                      if (subscribed) {
-                                        context.read<PlayerController>().showNotice('已收藏专辑');
-                                        return;
-                                      }
                                       await _toggleSubscription();
                                     }, child: KumoneGlassIconButton(fadeIn: true, 
                                     tooltip: subscribed ? '取消收藏专辑' : '收藏专辑',
@@ -877,7 +871,7 @@ class _ArtistPageState extends State<ArtistPage> {
     setState(() => followBusy = true);
     try {
       final next = !followed;
-      await NeteaseApi.instance.subscribeArtist(widget.id, next);
+      await NeteaseApi.instance.subscribeArtistFromDetail(widget.id, next);
       if (!mounted) return;
       setState(() => followed = next);
       await context.read<AccountStore>().refreshSublists();

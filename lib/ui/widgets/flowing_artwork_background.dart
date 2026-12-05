@@ -106,12 +106,15 @@ class _FlowPainter extends CustomPainter {
       for (var y = 0; y <= 8; y++) {
         for (var x = 0; x <= 8; x++) {
           final u = x / 8, v = y / 8;
-          final dx = .095 * math.sin(t + v * math.pi * 2) +
-            .040 * math.sin(2 * t - u * math.pi * 2) + .025 * math.sin(t);
-          final dy = .095 * math.cos(t - u * math.pi * 2) +
-            .040 * math.sin(2 * t + v * math.pi * 2) + .025 * math.cos(t);
-          positions.add(Offset(size.width * (-.18 + 1.36 * u + dx),
-            size.height * (-.18 + 1.36 * v + dy)));
+          // Broad drift carries entire color regions across the viewport.
+          // Taper local distortion at boundaries to keep the mesh covered.
+          final envelope = math.sin(u * math.pi) * math.sin(v * math.pi);
+          final dx = envelope * (.12 * math.sin(t + v * math.pi * 2) +
+            .04 * math.sin(2 * t - u * math.pi * 2)) + .13 * math.sin(t);
+          final dy = envelope * (.12 * math.cos(t - u * math.pi * 2) +
+            .04 * math.sin(2 * t + v * math.pi * 2)) + .13 * math.cos(t);
+          positions.add(Offset(size.width * (-.28 + 1.56 * u + dx),
+            size.height * (-.28 + 1.56 * v + dy)));
           colors.add(mesh[y * 9 + x].transform(blend)!);
           if (x < 8 && y < 8) {
             final a = y * 9 + x;

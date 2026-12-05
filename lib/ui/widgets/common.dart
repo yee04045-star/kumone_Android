@@ -1960,9 +1960,10 @@ class CollectionActionMenu extends StatelessWidget {
   final Future<void> Function()? onCollect;
   final bool circularFocus;
   final bool playlist;
+  final bool collected;
   final ValueChanged<int>? onOpenArtist;
   final Widget child;
-  const CollectionActionMenu({super.key, required this.id, this.libraryActions, this.playlist = false, this.circularFocus = false, this.onCollect,
+  const CollectionActionMenu({super.key, required this.id, this.libraryActions, this.playlist = false, this.collected = false, this.circularFocus = false, this.onCollect,
     this.onOpenArtist, required this.child});
   @override Widget build(BuildContext context) {
     PlayerController player() => context.read<PlayerController>();
@@ -2000,11 +2001,11 @@ class CollectionActionMenu extends StatelessWidget {
           if (album.artistId > 0) { onOpenArtist!(album.artistId); }
           else { player().showNotice('暂无歌手信息'); }
         },
-        '收藏$kind': () async {
+        (collected ? '取消收藏' : '收藏$kind'): () async {
           if (onCollect != null) { await onCollect!(); return; }
-          if (playlist) { await NeteaseApi.instance.subscribePlaylist(id, true); }
-          else { await NeteaseApi.instance.subscribeAlbum(id, true); }
-          player().showNotice('已收藏$kind');
+          if (playlist) { await NeteaseApi.instance.subscribePlaylist(id, !collected); }
+          else { await NeteaseApi.instance.subscribeAlbum(id, !collected); }
+          player().showNotice(collected ? '已取消收藏$kind' : '已收藏$kind');
         },
         },
       }, child: child);
