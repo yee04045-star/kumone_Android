@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 // Single copy, edge-clipped marquee. No animation/timer when the text fits.
 class MarqueeText extends StatefulWidget {
   final String text;
+  final String syncKey;
   final TextStyle? style;
   final TextAlign textAlign;
   final double pixelsPerSecond;
@@ -15,7 +16,7 @@ class MarqueeText extends StatefulWidget {
   final int? playbackDurationMs;
   final bool playbackRunning;
   const MarqueeText(this.text,
-      {super.key, this.style, this.textAlign = TextAlign.start, this.pixelsPerSecond = 28,
+      {super.key, this.syncKey = 'title', this.style, this.textAlign = TextAlign.start, this.pixelsPerSecond = 28,
       this.scrollEnabled = true, this.playbackProgress, this.playbackDurationMs, this.playbackRunning = false, this.startPause = const Duration(seconds: 3)});
   @override
   State<MarqueeText> createState() => _MarqueeTextState();
@@ -105,7 +106,7 @@ class _MarqueeTextState extends State<MarqueeText>
             '${widget.text}|$style|${constraints.maxWidth}|$reduce|$direction|$travel|${widget.playbackRunning}|${widget.playbackDurationMs}';
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            timing?.report('title', distance);
+            timing?.report(widget.syncKey, distance);
             _configure(signature, distance, travel);
           }
         });

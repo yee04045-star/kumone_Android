@@ -1,3 +1,4 @@
+import 'metadata_scroll_sync.dart';
 import '../../core/models/artwork_url.dart';
 import 'dart:io';
 import 'route_snapshot.dart';
@@ -917,7 +918,7 @@ class GlassMiniPlayer extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Column(
+                  child: MetadataScrollSync(key: ValueKey('mini-scroll-${track.id}'), child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -927,12 +928,12 @@ class GlassMiniPlayer extends StatelessWidget {
                       ),
                       const SizedBox(height: 1),
                       MarqueeText(
-                        track.artistNames,
+                        track.artistNames, syncKey: 'subtitle',
                         style:
                             TextStyle(fontSize: tablet ? 12 : 10, height: 1.15, color: cs.onSurfaceVariant),
                       ),
                     ],
-                  ),
+                  )),
                 ),
               ),
             ),
