@@ -80,6 +80,76 @@ void main() {
     settings.dispose();
   });
 
+  testWidgets('flowing and original karaoke keep identical wrap at phone widths', (tester) async {
+    final settings = SettingsStore()..verbatim = true;
+    const texts = ['世界不再 你依然在站台', 'woman to man'];
+    for (final text in texts) {
+      for (final scale in [.8, 1.0, 1.1, 1.4, 1.8]) {
+        final singleLine = TextPainter(text: TextSpan(children: [
+          for (final char in text.characters) TextSpan(text: char,
+            style: TextStyle(fontSize: 26 * scale, height: 1.3, fontWeight: FontWeight.w800)),
+        ]), textDirection: TextDirection.ltr)..layout();
+        final boundary = singleLine.width;
+        singleLine.dispose();
+        for (final width in [210.0, 280.0, 320.0, 354.0, 370.0, 402.0,
+            boundary - .5, boundary + .5]) {
+          settings.previewLyricFontScale(scale);
+          Widget host() => ChangeNotifierProvider.value(value: settings,
+            child: MaterialApp(home: Scaffold(body: Center(child: SizedBox(width: width,
+              child: KumoneImmersiveLyricLine(line: LyricLine(startMs: 0, text: text,
+                translation: 'Translation below', words: [LyricWord(text, 0, 4000)]),
+                current: true, settings: settings, playbackMs: 1000))))));
+          await settings.setFlowingWordHighlight(false);
+          await tester.pumpWidget(host());
+          await tester.pump();
+          final original = find.byWidgetPredicate((w) => w is Text && w.textSpan != null);
+          final originalSize = tester.getSize(original);
+          final translationY = tester.getTopLeft(find.text('Translation below')).dy;
+          await settings.setFlowingWordHighlight(true);
+          await tester.pumpWidget(host());
+          await tester.pump();
+          final transparent = find.byWidgetPredicate((w) => w is Text &&
+            w.data == text && w.style?.color == Colors.transparent);
+          final paint = find.ancestor(of: transparent, matching: find.byType(CustomPaint)).first;
+          final size = tester.getSize(paint);
+          final reason = '$text width=$width scale=$scale';
+          expect(size.height, closeTo(originalSize.height, .01), reason: reason);
+          expect(tester.getTopLeft(find.text('Translation below')).dy,
+            closeTo(translationY, .01), reason: reason);
+          expect(tester.getTopLeft(find.text('Translation below')).dy,
+            greaterThanOrEqualTo(tester.getBottomLeft(paint).dy), reason: reason);
+          expect(tester.takeException(), isNull, reason: reason);
+        }
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+    settings.dispose();
+  });
+
+  testWidgets('flowing CJK wrap reserves the painted multiline height', (tester) async {
+    final settings = SettingsStore()..verbatim = true;
+    const text = '世界不再 你依然在站台';
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: settings,
+      child: MaterialApp(home: Scaffold(body: Center(child: SizedBox(width: 210,
+        child: DefaultTextStyle.merge(maxLines: 1, child: KumoneImmersiveLyricLine(
+          line: const LyricLine(startMs: 0, text: text,
+            words: [LyricWord(text, 0, 4000)]),
+          current: true, settings: settings, playbackMs: 1000))))))));
+    final transparent = find.byWidgetPredicate((w) => w is Text &&
+      w.data == text && w.style?.color == Colors.transparent);
+    final paint = find.ancestor(of: transparent, matching: find.byType(CustomPaint)).first;
+    final widget = tester.widget<Text>(transparent);
+    final measure = TextPainter(text: TextSpan(text: text, style: widget.style),
+      textDirection: TextDirection.ltr, textScaler: TextScaler.noScaling)
+      ..layout(maxWidth: tester.getSize(paint).width);
+    expect(measure.computeLineMetrics().length, greaterThan(1));
+    expect(tester.getSize(paint).height, closeTo(measure.height, .01));
+    measure.dispose();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    settings.dispose();
+  });
+
   testWidgets('top frost fades continuously without a heavy scrim and keeps its full extent',
       (tester) async {
     tester.view.padding = const FakeViewPadding(top: 28);

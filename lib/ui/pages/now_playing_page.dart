@@ -2285,20 +2285,39 @@ class _SmoothFlowingLineState extends State<_SmoothFlowingLine>
     ? RepaintBoundary(child: AnimatedBuilder(animation: clock,
         builder: (context, child) => _KaraokeLineText(line: widget.line,
           playbackMs: position, fontSize: widget.fontSize, interpolate: false)))
-    : RepaintBoundary(child: LayoutBuilder(
-    builder: (context, bounds) => Semantics(label: widget.line.text,
-      child: CustomPaint(size: Size(bounds.maxWidth, 0),
-        painter: _FlowingWordPainter(widget.line, widget.playbackMs, widget.fontSize,
-          Directionality.of(context), MediaQuery.textScalerOf(context),
-          clock: clock, livePosition: () => position,
-          glowEnabled: context.watch<SettingsStore>().cjkGlow,
-          inheritedStyle: DefaultTextStyle.of(context).style),
-        child: Text(widget.line.words.map((word) => word.text).join(),
-          style: TextStyle(color: Colors.transparent, fontSize: widget.fontSize,
-            height: 1.3, fontWeight: FontWeight.w800))))));
+    : RepaintBoundary(child: LayoutBuilder(builder: (context, bounds) {
+      final style = DefaultTextStyle.of(context).style.copyWith(
+        fontSize: widget.fontSize, height: 1.3, fontWeight: FontWeight.w800);
+      final direction = Directionality.of(context);
+      final scaler = MediaQuery.textScalerOf(context);
+      final text = widget.line.words.map((word) => word.text).join();
+      final measurement = TextPainter(text: _flowTextSpan(widget.line, style),
+        textDirection: direction, textScaler: scaler)..layout(maxWidth: bounds.maxWidth);
+      final height = measurement.height;
+      measurement.dispose();
+      return Semantics(label: widget.line.text,
+        child: SizedBox(width: bounds.maxWidth, height: height,
+          child: CustomPaint(
+            painter: _FlowingWordPainter(widget.line, widget.playbackMs, widget.fontSize,
+              direction, scaler, clock: clock, livePosition: () => position,
+              glowEnabled: context.watch<SettingsStore>().cjkGlow,
+              inheritedStyle: style),
+            child: ExcludeSemantics(child: Text(text,
+              textDirection: direction, textScaler: scaler,
+              maxLines: null, overflow: TextOverflow.visible,
+              style: style.copyWith(color: Colors.transparent))))));
+    }));
   @override
   void dispose() { elapsed.stop(); clock.dispose(); super.dispose(); }
 }
+
+// Use the same grapheme span boundaries as the original karaoke renderer.
+// Shaping a whole string instead can change kerning/fallback and line breaks.
+TextSpan _flowTextSpan(LyricLine line, TextStyle style) => TextSpan(children: [
+  for (final word in line.words)
+    for (final char in word.text.characters)
+      TextSpan(text: char, style: style),
+]);
 
 class _FlowingWordPainter extends CustomPainter {
   final LyricLine line;
@@ -2313,10 +2332,9 @@ class _FlowingWordPainter extends CustomPainter {
     {Listenable? clock, this.livePosition, this.glowEnabled = false, this.inheritedStyle = const TextStyle()}) : super(repaint: clock);
   @override
   void paint(Canvas canvas, Size size) {
-    final text = line.words.map((word) => word.text).join();
     final style = inheritedStyle.copyWith(fontSize: fontSize, height: 1.3, fontWeight: FontWeight.w800);
-    final painter = TextPainter(text: TextSpan(text: text,
-      style: style.copyWith(color: Colors.white.withValues(alpha: .25))),
+    final painter = TextPainter(text: _flowTextSpan(line,
+      style.copyWith(color: Colors.white.withValues(alpha: .25))),
       textDirection: direction, textScaler: scaler)..layout(maxWidth: size.width);
     if (glowEnabled) {
       final position = livePosition?.call() ?? playbackMs;
@@ -2338,7 +2356,7 @@ class _FlowingWordPainter extends CustomPainter {
       glowPainter.dispose();
     }
     painter.paint(canvas, Offset.zero);
-    final bright = TextPainter(text: TextSpan(text: text, style: style.copyWith(color: Colors.white)),
+    final bright = TextPainter(text: _flowTextSpan(line, style.copyWith(color: Colors.white)),
       textDirection: direction, textScaler: scaler)..layout(maxWidth: size.width);
     var offset = 0;
     for (final word in line.words) {
