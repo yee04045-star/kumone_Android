@@ -123,19 +123,19 @@ class _MarqueeTextState extends State<MarqueeText>
                   height: height,
                   child: AnimatedBuilder(
                     animation: _controller,
-                    builder: (_, __) {
-                      final progress = _liveProgress;
+                    child: Text(widget.text, style: style, maxLines: 1, softWrap: false),
+                    builder: (_, textChild) {
+                      final progress = _liveProgress ?? Curves.easeInOutSine.transform(_controller.value);
                       return ScrollTextEdges(
-                      left: (distance * (progress ?? _controller.value) / 14).clamp(0.0, 1.0),
-                      right: (distance * (1 - (progress ?? _controller.value)) / 14).clamp(0.0, 1.0),
+                      left: (distance * progress / 14).clamp(0.0, 1.0),
+                      right: (distance * (1 - progress) / 14).clamp(0.0, 1.0),
                       child: OverflowBox(
                       alignment: Alignment.centerLeft,
                       minWidth: width,
                       maxWidth: width,
                       child: Transform.translate(
-                          offset: Offset(-distance * (progress ?? _controller.value), 0),
-                          child: Text(widget.text,
-                              style: style, maxLines: 1, softWrap: false)),
+                          offset: Offset(-distance * progress, 0),
+                          child: RepaintBoundary(child: textChild!)),
                     ));
                     }, 
                   )),

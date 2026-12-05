@@ -32,13 +32,13 @@ class _AutoScrollMetadataState extends State<AutoScrollMetadata> {
       if (distance <= 1) return;
       await _scroll.animateTo(distance,
           duration: Duration(milliseconds: ((_travel > distance ? _travel : distance) / (28 * .75) * 1000).round()),
-          curve: Curves.linear);
+          curve: Curves.easeInOutSine);
       if (!mounted || epoch != _epoch) return;
       _timer = Timer(const Duration(seconds: 2), () async {
         if (!mounted || epoch != _epoch || !_scroll.hasClients || !_enabled) return;
         await _scroll.animateTo(0,
           duration: Duration(milliseconds: ((_travel > distance ? _travel : distance) / (28 * .75) * 1000).round()),
-          curve: Curves.linear);
+          curve: Curves.easeInOutSine);
         if (!mounted || epoch != _epoch || !_enabled) return;
         _start();
       });
@@ -72,6 +72,7 @@ class _AutoScrollMetadataState extends State<AutoScrollMetadata> {
     } else {
       ++_epoch;
       _timer?.cancel();
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.offset);
     }
   }
 
