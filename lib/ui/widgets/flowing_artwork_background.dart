@@ -100,7 +100,12 @@ class _FlowPainter extends CustomPainter {
     if (mesh.length == 81) {
       final positions = <Offset>[];
       final colors = <Color>[];
+      final samples = [for (final color in mesh) color.transform(blend)!];
       final indices = <int>[];
+      final angle = .42 * math.sin(t);
+      final cosAngle = math.cos(angle), sinAngle = math.sin(angle);
+      final sampleX = .10 * (1 - math.cos(t));
+      final sampleY = -.10 * math.sin(t);
       // Overscan keeps moving edges outside the viewport. Integer frequencies
       // ensure that the 32-second animation loop has no discontinuity.
       for (var y = 0; y <= 8; y++) {
@@ -109,13 +114,20 @@ class _FlowPainter extends CustomPainter {
           // Broad drift carries entire color regions across the viewport.
           // Taper local distortion at boundaries to keep the mesh covered.
           final envelope = math.sin(u * math.pi) * math.sin(v * math.pi);
-          final dx = envelope * (.12 * math.sin(t + v * math.pi * 2) +
-            .04 * math.sin(2 * t - u * math.pi * 2)) + .13 * math.sin(t);
-          final dy = envelope * (.12 * math.cos(t - u * math.pi * 2) +
-            .04 * math.sin(2 * t + v * math.pi * 2)) + .13 * math.cos(t);
+          // Keep the main local wave in phase with the drift at the center.
+          final dx = .13 * math.sin(t) + envelope *
+              (.075 * math.sin(t + (v - .5) * math.pi) +
+                  .025 * math.sin(2 * t - u * math.pi * 2));
+          final dy = .13 * math.cos(t) + envelope *
+              (.075 * math.cos(t - (u - .5) * math.pi) +
+                  .025 * math.sin(2 * t + v * math.pi * 2));
           positions.add(Offset(size.width * (-.28 + 1.56 * u + dx),
             size.height * (-.28 + 1.56 * v + dy)));
-          colors.add(mesh[y * 9 + x].transform(blend)!);
+          // Drift through the existing color field without re-decoding artwork.
+          final a = u - .5, b = v - .5;
+          colors.add(_sampleMesh(samples,
+              .5 + a * cosAngle - b * sinAngle + sampleX,
+              .5 + a * sinAngle + b * cosAngle + sampleY));
           if (x < 8 && y < 8) {
             final a = y * 9 + x;
             indices.addAll([a, a + 1, a + 9, a + 1, a + 10, a + 9]);
@@ -148,6 +160,17 @@ class _FlowPainter extends CustomPainter {
       begin: Alignment.topCenter, end: Alignment.bottomCenter,
       colors: [Colors.transparent, Color(0x55000000)]).createShader(rect));
   }
+  static Color _sampleMesh(List<Color> samples, double u, double v) {
+    // Mirror at the edges rather than leaving gaps or pinning a flat band.
+    double gridCoordinate(double value) => (1 - ((value % 2) - 1).abs()) * 8;
+    final x = gridCoordinate(u), y = gridCoordinate(v);
+    final x0 = x.floor(), y0 = y.floor();
+    final x1 = math.min(x0 + 1, 8), y1 = math.min(y0 + 1, 8);
+    final top = Color.lerp(samples[y0 * 9 + x0], samples[y0 * 9 + x1], x - x0);
+    final bottom = Color.lerp(samples[y1 * 9 + x0], samples[y1 * 9 + x1], x - x0);
+    return Color.lerp(top, bottom, y - y0)!;
+  }
+
   @override
   bool shouldRepaint(_FlowPainter old) => primaryTween != old.primaryTween || secondaryTween != old.secondaryTween || blobs != old.blobs || mesh != old.mesh;
 }

@@ -157,7 +157,7 @@ class KumoneGlassSearchField extends StatelessWidget {
                 width: height, height: height,
                 child: Center(child: IconTheme.merge(
                   data: const IconThemeData(size: 20),
-                  child: Transform.translate(offset: const Offset(0, 1),
+                  child: Transform.translate(offset: const Offset(0, -0.5),
                     child: decoration!.prefixIcon!)))),
               prefixIconConstraints:
                   BoxConstraints.tightFor(width: height, height: height),
