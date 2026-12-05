@@ -523,10 +523,33 @@ class NeteaseApi {
       throw const NeteaseException('歌手 ID 无效');
     }
 
-    await c.weapi('/artist/${subscribe ? 'sub' : 'unsub'}', {
-      'artistId': id,
-      'artistIds': '[$id]',
-    });
+    if (!subscribe) {
+      await c.weapi('/artist/unsub', {'artistId': id, 'artistIds': '[$id]'});
+      return;
+    }
+
+    final variants = <Map<String, dynamic>>[
+      {'artistId': id, 'artistIds': '[$id]'}, // MeloX: numeric ID.
+      {'artistId': '$id', 'artistIds': '[$id]'}, // Mei: string ID.
+      {'artistId': '$id', 'artistIds': jsonEncode(['$id'])}, // MeiloX.
+    ];
+    for (var i = 0; i < variants.length; i++) {
+      final response = await c.weapiRaw('/artist/sub', variants[i]);
+      final code = int.tryParse('${response['code']}');
+      if (code == 200) return;
+      if (code == 301 || code == 401) {
+        throw NeteaseException('需要登录', code);
+      }
+      final message = (response['message'] ?? response['msg'] ?? '').toString();
+      // Retry only confirmed parameter rejections, not ambiguous writes,
+      // session errors or rate limits.
+      final rejectedParameters = code != null && message.contains('参数') &&
+          code != 403 && code != 429;
+      if (i == variants.length - 1 || !rejectedParameters) {
+        throw NeteaseException(
+          message.isEmpty ? '关注歌手失败' : '关注歌手失败：$message', code);
+      }
+    }
   }
 
   Future<void> scrobbleStart({required int trackId}) async {

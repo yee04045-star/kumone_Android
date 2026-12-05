@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kumone_flutter/core/api/netease_api.dart';
 import 'package:kumone_flutter/core/api/netease_client.dart';
+import 'package:kumone_flutter/core/api/netease_crypto.dart';
 import 'package:kumone_flutter/core/storage/settings_store.dart';
 import 'package:kumone_flutter/ui/theme/app_theme.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -122,6 +123,45 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
     settings.dispose();
+  });
+
+  test('following retries only rejected parameter variants and stops on success',
+      () async {
+    final client = NeteaseClient.instance;
+    await client.setCookies({'MUSIC_U': 'test-session', '__csrf': 'test-csrf'});
+    final requests = <RequestOptions>[];
+    int? successAt;
+    final interceptor = InterceptorsWrapper(onRequest: (options, handler) {
+      requests.add(options);
+      handler.resolve(Response(requestOptions: options, data:
+          requests.length == successAt ? {'code': 200}
+              : {'code': 400, 'message': '参数错误'}));
+    });
+    client.dio.interceptors.add(interceptor);
+    addTearDown(() => client.dio.interceptors.remove(interceptor));
+
+    for (final stop in [1, 2, 3, null]) {
+      requests.clear();
+      successAt = stop;
+      final follow = NeteaseApi.instance.subscribeArtistFromDetail(123, true);
+      if (stop == null) {
+        await expectLater(follow, throwsA(isA<NeteaseException>()));
+      } else {
+        await follow;
+      }
+      final payloads = [
+        {'artistId': 123, 'artistIds': '[123]'},
+        {'artistId': '123', 'artistIds': '[123]'},
+        {'artistId': '123', 'artistIds': '["123"]'},
+      ];
+      expect(requests, hasLength(stop ?? 3));
+      for (var i = 0; i < requests.length; i++) {
+        expect(requests[i].uri.path, '/weapi/artist/sub');
+        expect(requests[i].data, NeteaseCrypto.weapi({
+          ...payloads[i], 'csrf_token': 'test-csrf',
+        }));
+      }
+    }
   });
 
   test('artist business failure propagates instead of reporting success',

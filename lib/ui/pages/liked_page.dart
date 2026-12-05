@@ -7,6 +7,7 @@ import '../widgets/track_title.dart';
 import '../widgets/glass_refresh.dart';
 import '../widgets/glass_controls.dart';
 import '../widgets/liquid_surface.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
@@ -104,7 +105,7 @@ class _LikedSongsPageState extends State<LikedSongsPage> {
               child: KumoneGlassSearchField(fadeIn: true, 
                 onChanged: (value) => setState(() => _query = value),
                 decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search), hintText: '搜索此歌单的歌曲、歌手或专辑'),
+                    prefixIcon: Icon(CupertinoIcons.search), hintText: '搜索此歌单的歌曲、歌手或专辑'),
               ),
             )),
             if (loading)

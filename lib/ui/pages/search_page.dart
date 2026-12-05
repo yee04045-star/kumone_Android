@@ -5,6 +5,7 @@ import '../widgets/loading_placeholder.dart';
 import '../widgets/glass_controls.dart';
 import '../widgets/track_title.dart';
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/api/netease_api.dart';
@@ -185,7 +186,7 @@ class _SearchPageState extends State<SearchPage> {
             controller: controller,
             decoration: const InputDecoration(
               hintText: '搜索歌曲、歌手、专辑或歌单',
-              prefixIcon: Icon(Icons.search)),
+              prefixIcon: Icon(CupertinoIcons.search)),
             onChanged: (_) => _scheduleSearch(),
             onSubmitted: (_) => _search(),
           )),
@@ -274,7 +275,7 @@ class _SearchEmpty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off_rounded,
+            Icon(CupertinoIcons.search,
                 size: 48, color: cs.onSurfaceVariant),
             const SizedBox(height: 14),
             Text('没有找到“$query”相关内容',

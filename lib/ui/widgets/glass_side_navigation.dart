@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
@@ -297,7 +298,7 @@ class _KumoneGlassSideNavigationState extends State<KumoneGlassSideNavigation> {
                               fixedSize: Size.square(size),
                               padding: EdgeInsets.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                          icon: Icon(Icons.search, size: 29 * scale),
+                          icon: Icon(CupertinoIcons.search, size: 29 * scale),
                           onPressed: () => widget.onChanged(2)),
                     ),
                     search: true),
@@ -384,7 +385,7 @@ Widget floatingNavigationPreview() => MaterialApp(
           icons: const [
             Icons.home,
             Icons.grid_view,
-            Icons.search,
+            CupertinoIcons.search,
             Icons.person
           ]),
     ));

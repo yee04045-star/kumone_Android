@@ -7,6 +7,7 @@ import '../widgets/glass_refresh.dart';
 import '../widgets/liquid_surface.dart';
 import '../widgets/glass_controls.dart';
 import '../widgets/glass_category_chip.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/api/netease_api.dart';
@@ -282,7 +283,7 @@ class _CloudPageState extends State<CloudPage> {
                 child: KumoneGlassSearchField(
                   onChanged: (value) => setState(() => _query = value),
                   decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
+                    prefixIcon: Icon(CupertinoIcons.search),
                     hintText: '搜索歌曲、歌手、专辑或上传文件名',
                   ),
                 ),

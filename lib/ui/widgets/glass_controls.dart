@@ -1,6 +1,7 @@
 import 'content_fade.dart';
 import 'package:provider/provider.dart';
 import '../../core/storage/settings_store.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
@@ -17,7 +18,7 @@ Widget glassControlsPreview() => MaterialApp(
           padding: EdgeInsets.all(16),
           child: KumoneGlassSearchField(
               decoration: InputDecoration(
-                  prefixIcon: Icon(Icons.search), hintText: '搜索此歌单'))),
+                  prefixIcon: Icon(CupertinoIcons.search), hintText: '搜索此歌单'))),
     ])));
 
 class KumoneGlassSwitchTile extends StatelessWidget {

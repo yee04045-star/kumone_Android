@@ -337,7 +337,7 @@ class _PlaylistPageState extends State<PlaylistPage>
                 child: KumoneGlassSearchField(fadeIn: true, 
                   onChanged: (value) => setState(() => _query = value),
                   decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
+                    prefixIcon: Icon(CupertinoIcons.search),
                     hintText: '搜索此歌单的歌曲、歌手或专辑',
                   ),
                 ),

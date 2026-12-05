@@ -123,10 +123,10 @@ void main() {
                 icons: const [
           Icons.home,
           Icons.grid_view,
-          Icons.search,
+          CupertinoIcons.search,
           Icons.person
         ]))));
-    await tester.tap(find.byIcon(Icons.search));
+    await tester.tap(find.byIcon(CupertinoIcons.search));
     expect(selected, 2);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
@@ -261,7 +261,7 @@ void main() {
                 icons: const [
                   Icons.home,
                   Icons.grid_view,
-                  Icons.search,
+                  CupertinoIcons.search,
                   Icons.person
                 ],
               )),
@@ -309,7 +309,7 @@ void main() {
             icons: const [
               Icons.home,
               Icons.grid_view,
-              Icons.search,
+              CupertinoIcons.search,
               Icons.person
             ],
           ),
@@ -448,7 +448,7 @@ void main() {
         home: Scaffold(
       body: KumoneGlassSearchField(
           decoration: InputDecoration(
-        prefixIcon: Icon(Icons.search),
+        prefixIcon: Icon(CupertinoIcons.search),
         hintText: '搜索此歌单',
       )),
     )));
@@ -462,14 +462,14 @@ void main() {
     expect(field.maxLines, 1);
     await tester.enterText(find.byType(TextField), '歌曲');
     await tester.pump();
-    final iconCenter = tester.getCenter(find.byIcon(Icons.search));
+    final iconCenter = tester.getCenter(find.byIcon(CupertinoIcons.search));
     final textCenter = tester.getCenter(find.byType(EditableText));
     expect((iconCenter.dy - textCenter.dy).abs(), lessThanOrEqualTo(2));
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox(
       height: 56, child: Center(child: KumoneGlassSearchField(height: 40,
-        decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: '搜索')))))));
+        decoration: InputDecoration(prefixIcon: Icon(CupertinoIcons.search), hintText: '搜索')))))));
     expect(tester.getSize(find.byType(LiquidGlassLens)).height, 40);
-    expect((tester.getCenter(find.byIcon(Icons.search)).dy -
+    expect((tester.getCenter(find.byIcon(CupertinoIcons.search)).dy -
         tester.getCenter(find.byType(LiquidGlassLens)).dy).abs(), lessThanOrEqualTo(1));
   });
 
