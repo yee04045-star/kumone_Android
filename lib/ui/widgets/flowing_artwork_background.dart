@@ -106,10 +106,10 @@ class _FlowPainter extends CustomPainter {
       for (var y = 0; y <= 8; y++) {
         for (var x = 0; x <= 8; x++) {
           final u = x / 8, v = y / 8;
-          final dx = .075 * math.sin(t + v * math.pi * 2) +
-            .035 * math.sin(2 * t - u * math.pi * 2);
-          final dy = .075 * math.cos(t - u * math.pi * 2) +
-            .035 * math.sin(2 * t + v * math.pi * 2);
+          final dx = .095 * math.sin(t + v * math.pi * 2) +
+            .040 * math.sin(2 * t - u * math.pi * 2) + .025 * math.sin(t);
+          final dy = .095 * math.cos(t - u * math.pi * 2) +
+            .040 * math.sin(2 * t + v * math.pi * 2) + .025 * math.cos(t);
           positions.add(Offset(size.width * (-.18 + 1.36 * u + dx),
             size.height * (-.18 + 1.36 * v + dy)));
           colors.add(mesh[y * 9 + x].transform(blend)!);
