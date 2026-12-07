@@ -1016,6 +1016,10 @@ class _ArtistPageState extends State<ArtistPage> {
                 (track) => TrackActionMenu(
                   track: track,
                   showButton: false,
+                  excludedArtistId: widget.id,
+                  onOpenArtist: (artist) => Navigator.of(context).push(
+                    kumonePageRoute(ArtistPage(id: artist.id)),
+                  ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 20),
                     leading: Artwork(fadeIn: true, url: track.album.picUrl, size: 52, radius: 9),

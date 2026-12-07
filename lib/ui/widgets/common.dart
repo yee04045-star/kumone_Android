@@ -978,6 +978,7 @@ class TrackActionMenu extends StatefulWidget {
   final Future<void> Function(Track replacement)? onRecommendationReduced;
   final ValueChanged<AlbumRef>? onOpenAlbum;
   final ValueChanged<ArtistRef>? onOpenArtist;
+  final int? excludedArtistId;
   final bool glassMenu;
   final bool plainPlayerButton;
   final double playerButtonSize;
@@ -998,6 +999,7 @@ class TrackActionMenu extends StatefulWidget {
     this.onRecommendationReduced,
     this.onOpenAlbum,
     this.onOpenArtist,
+    this.excludedArtistId,
     this.glassMenu = false,
     this.plainPlayerButton = false,
     this.playerButtonSize = 42,
@@ -1007,6 +1009,9 @@ class TrackActionMenu extends StatefulWidget {
     this.showButton = true,
     this.child,
   });
+
+  List<ArtistRef> get menuArtists => track.artists
+      .where((artist) => artist.id != excludedArtistId).take(3).toList();
 
   @override
   State<TrackActionMenu> createState() => _TrackActionMenuState();
@@ -1067,12 +1072,14 @@ class _TrackActionMenuState extends State<TrackActionMenu> {
     if (widget.collectionActions != null) return widget.collectionActions!.length;
     var count = 3; // next, like, add
     if (widget.onOpenAlbum != null) count += 1;
-    count += widget.track.artists.take(3).length;
+    count += _menuArtists.length;
     if (widget.allowRemoveFromPlaylist) count += 1;
     if (widget.onDeleteFromCloud != null) count += 1;
     if (widget.onRecommendationReduced != null) count += 1;
     return count;
   }
+
+  List<ArtistRef> get _menuArtists => widget.menuArtists;
 
   String _artistMenuLabel(String name, double panelWidth) {
     final label = '查看歌手：$name';
@@ -1102,7 +1109,7 @@ class _TrackActionMenuState extends State<TrackActionMenu> {
   double _glassMenuNaturalHeight(double panelWidth) {
     var height = _glassMenuItemCount * 48.0 + 16;
     if (widget.onOpenArtist != null) {
-      for (final artist in widget.track.artists.take(3)) {
+      for (final artist in _menuArtists) {
         height += _menuRowHeight(_artistMenuLabel(artist.name, panelWidth), panelWidth) - 48;
       }
     }
@@ -1196,7 +1203,7 @@ class _TrackActionMenuState extends State<TrackActionMenu> {
       add(CupertinoIcons.music_albums, '查看专辑', 'album');
     }
     if (widget.onOpenArtist != null) {
-      for (final artist in widget.track.artists.take(3)) {
+      for (final artist in _menuArtists) {
         add(CupertinoIcons.person, _artistMenuLabel(artist.name, panelWidth),
             'artist:${artist.id}');
       }

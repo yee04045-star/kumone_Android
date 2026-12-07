@@ -95,6 +95,9 @@ class _ArtistCatalogPageState extends State<ArtistCatalogPage> {
         else SliverList.builder(itemCount: songs.length, itemBuilder: (context, i) {
           final song = songs[i];
           return TrackActionMenu(track: song, showButton: false,
+            excludedArtistId: widget.artistId,
+            onOpenArtist: (artist) => Navigator.of(context).push(
+              kumonePageRoute(ArtistPage(id: artist.id))),
             onOpenAlbum: (a) => Navigator.of(context).push(kumonePageRoute(AlbumPage(id: a.id))),
             child: HomeAppear(index: i, child: ListTile(leading: Artwork(fadeIn: true, url: song.album.picUrl, size: 52, radius: 9),
               title: KumoneTrackTitle(trackId: song.id, title: song.name,
