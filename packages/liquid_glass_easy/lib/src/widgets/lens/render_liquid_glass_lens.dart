@@ -133,6 +133,7 @@ class RenderLiquidGlassLens extends RenderProxyBox
     bool shaderBlurDispersion = false,
     bool shapeCache = true,
     required LiquidGlassShaderClip shaderClip,
+    double viewportFadeWidth = 0,
     ValueListenable<int>? captureRevision,
     ui.Image? Function()? currentImage,
     ui.Image? Function()? captureFallback,
@@ -144,6 +145,7 @@ class RenderLiquidGlassLens extends RenderProxyBox
         _shaderBlurDispersion = shaderBlurDispersion,
         _shapeCache = shapeCache,
         _shaderClip = shaderClip,
+        _viewportFadeWidth = viewportFadeWidth,
         _honorBackdropAlpha = honorBackdropAlpha,
         _mainShader = mainShader,
         _borderShader = borderShader,
@@ -179,6 +181,26 @@ class RenderLiquidGlassLens extends RenderProxyBox
   /// two-pass path.
   /// See [LiquidGlassShaderClip]. Impeller, unbatched path only — the
   /// batched pass keeps its padded rect, which the composed blur needs.
+  double _viewportFadeWidth;
+  set viewportFadeWidth(double value) {
+    if (_viewportFadeWidth == value) return;
+    _viewportFadeWidth = value;
+    markNeedsPaint();
+  }
+  // Measured at scene composition, so retained horizontal scrolling is current.
+  ({double right, double width}) _viewportFade() {
+    if (_viewportFadeWidth <= 0) return (right: 0, width: 0);
+    final viewportObject = RenderAbstractViewport.maybeOf(this);
+    final RenderBox? viewport = viewportObject is RenderBox ? viewportObject as RenderBox : null;
+    if (viewport == null || !viewport.hasSize) return (right: 0, width: 0);
+    final transform = getTransformTo(viewport);
+    final inverse = Matrix4.tryInvert(transform);
+    if (inverse == null) return (right: 0, width: 0);
+    final bounds = MatrixUtils.transformRect(inverse, Offset.zero & viewport.size);
+    final scaleX = transform.storage[0].abs();
+    return (right: bounds.right, width: _viewportFadeWidth / math.max(.001, scaleX));
+  }
+
   LiquidGlassShaderClip _shaderClip;
   set shaderClip(LiquidGlassShaderClip value) {
     if (_shaderClip == value) return;
@@ -501,7 +523,8 @@ class RenderLiquidGlassLens extends RenderProxyBox
       _appearance.blur > 0 && !_shaderBlur;
 
   /// Whether the main shader takes this lens's blur itself.
-  bool get _shaderBlur => _appearance.blur > 0 && _shaderBlurEnabled;
+  bool get _shaderBlur => _appearance.blur > 0 &&
+      (_shaderBlurEnabled || _viewportFadeWidth > 0);
 
   /// The batched pass's clip, in lens-local logical px, while the blur is
   /// composed into the shader — and `null` on every other path.
@@ -540,6 +563,7 @@ class RenderLiquidGlassLens extends RenderProxyBox
     bool baked = false,
   }) {
     if (baked) _updateBake(scale);
+    final fade = _viewportFade();
     packLiquidGlassUniforms(
       shader,
       shape: _shape,
@@ -573,6 +597,8 @@ class RenderLiquidGlassLens extends RenderProxyBox
       shaderBlur: _shaderBlur ? _appearance.blur : 0,
       shaderBlurDispersion: _shaderBlurDispersion,
       opacity: _opacity,
+      viewportFadeRight: fade.right * scale,
+      viewportFadeWidth: fade.width * scale,
     );
   }
 

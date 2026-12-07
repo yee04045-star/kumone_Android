@@ -127,6 +127,8 @@ void packLiquidGlassUniforms(
   /// whole. It is not a layer opacity, so the glass keeps reading the
   /// backdrop all the way through a fade.
   double opacity = 1,
+  double viewportFadeRight = 0,
+  double viewportFadeWidth = 0,
 }) {
   final double cornerRadius = shape.cornerRadius;
   // The shape type alone selects the corner SDF in the shader:
@@ -233,7 +235,10 @@ void packLiquidGlassUniforms(
   shader.setFloat(i++, xformOffset.dy * scale);
 
   // u_geom + u_geomTex — the main shader only, after everything else.
-  if (includeShapeAa) packLiquidGlassBake(shader, i, bake, bakeRange, bakePad);
+  if (includeShapeAa) {
+    packLiquidGlassBake(shader, i, bake, bakeRange, bakePad,
+      viewportFadeRight: viewportFadeRight, viewportFadeWidth: viewportFadeWidth);
+  }
   // u_rimDarkFade — the border shader only, after everything else.
   if (!includeShapeAa) shader.setFloat(i++, liquidGlassRimDarkFade());
 }
@@ -252,11 +257,14 @@ double liquidGlassRimDarkFade() =>
 /// Writes `u_geom` at [index] and binds `u_geomTex`: [bake] and the range
 /// and pad it was baked at, or a range of zero and the empty image.
 void packLiquidGlassBake(ui.FragmentShader shader, int index,
-    LiquidGlassShapeBake? bake, double range, double pad) {
+    LiquidGlassShapeBake? bake, double range, double pad,
+    {double viewportFadeRight = 0, double viewportFadeWidth = 0}) {
   shader.setFloat(index++, bake == null ? 0 : range);
   shader.setFloat(index++, pad);
   shader.setFloat(index++, (bake?.width ?? 1).toDouble());
   shader.setFloat(index++, (bake?.height ?? 1).toDouble());
+  shader.setFloat(index++, viewportFadeRight);
+  shader.setFloat(index++, viewportFadeWidth);
   shader.setImageSampler(1, bake?.images.first ?? LiquidGlassShapeCache.empty);
 }
 

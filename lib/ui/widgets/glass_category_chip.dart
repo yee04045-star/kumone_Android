@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'liquid_surface.dart';
+import 'glass_scroll_edge.dart';
 import 'package:provider/provider.dart';
 import '../../core/storage/settings_store.dart';
 
@@ -10,6 +11,7 @@ class GlassCategoryChip extends StatelessWidget {
   final VoidCallback onTap;
   final bool menuOptics;
   final bool captureBackdrop;
+  final bool liveEdgeFade;
   final double height;
   const GlassCategoryChip(
       {super.key,
@@ -18,6 +20,7 @@ class GlassCategoryChip extends StatelessWidget {
       required this.onTap,
       this.menuOptics = false,
       this.captureBackdrop = false,
+      this.liveEdgeFade = false,
       this.height = 38});
 
   @override
@@ -37,11 +40,12 @@ class GlassCategoryChip extends StatelessWidget {
         child: KumoneLiquidSurface(
           useImpellerBackdrop: captureBackdrop ? false : null,
           interactive: false,
+          viewportFadeWidth: liveEdgeFade ? 48 : 0,
           radius: 20,
           blur: settings?.songMenuBlur ?? (selected ? 8 : 16),
           backingOpacity: settings?.menuBackingOpacity ??
               (selected ? (dark ? .55 : .78) : (dark ? .18 : .24)),
-          child: Material(
+          child: GlassForegroundFade(enabled: liveEdgeFade, child: Material(
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
@@ -67,7 +71,7 @@ class GlassCategoryChip extends StatelessWidget {
                         color: foreground))),
               ),
             ),
-          ),
+          )),
         ),
       ),
     );

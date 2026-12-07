@@ -1,4 +1,6 @@
 import '../widgets/glass_scroll_edge.dart';
+import 'dart:ui' as ui;
+import 'package:liquid_glass_easy/liquid_glass_easy.dart' show LiquidGlassEngine;
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:provider/provider.dart';
 import '../../core/storage/settings_store.dart';
@@ -224,6 +226,9 @@ class _ExplorePageState extends State<ExplorePage> {
 
   @override
   Widget build(BuildContext context) {
+    final liveCategoryFade = ui.ImageFilter.isShaderFilterSupported && !LiquidGlassEngine.liteGlass &&
+      MediaQuery.sizeOf(context).width >= 600 &&
+      (context.watch<SettingsStore?>()?.wideTopTabs ?? false);
     return KumoneGlassRefresh(
       onRefresh: () => _load(reset: true),
       child: CustomScrollView(
@@ -243,7 +248,7 @@ class _ExplorePageState extends State<ExplorePage> {
                 child: SizedBox(
                 height: 46,
                 child: GlassScrollEdge(
-                  enabled: MediaQuery.sizeOf(context).width >= 600 &&
+                  enabled: !liveCategoryFade && MediaQuery.sizeOf(context).width >= 600 &&
                       (context.watch<SettingsStore?>()?.wideTopTabs ?? false),
                   child: ListView.separated(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
@@ -254,7 +259,8 @@ class _ExplorePageState extends State<ExplorePage> {
                   separatorBuilder: (_, __) => const SizedBox(width: 7),
                   itemBuilder: (_, i) {
                     return GlassCategoryChip(menuOptics: true, height: 30,
-                        captureBackdrop: MediaQuery.sizeOf(context).width >= 600 &&
+                        liveEdgeFade: liveCategoryFade,
+                        captureBackdrop: !liveCategoryFade && MediaQuery.sizeOf(context).width >= 600 &&
                           (context.watch<SettingsStore?>()?.wideTopTabs ?? false),
                         label: categories[i],
                         selected: categories[i] == category,

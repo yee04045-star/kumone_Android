@@ -170,6 +170,7 @@ class LiquidGlassLens extends StatefulWidget {
   /// `snapped`.
   @internal
   final LiquidGlassShaderClip shaderClip;
+  final double viewportFadeWidth;
 
   const LiquidGlassLens({
     super.key,
@@ -182,6 +183,7 @@ class LiquidGlassLens extends StatefulWidget {
     this.restSize,
     this.honorBackdropAlpha = false,
     this.shaderClip = LiquidGlassShaderClip.outlineTracked,
+    this.viewportFadeWidth = 0,
     this.child,
   }) : assert(opacity >= 0 && opacity <= 1);
 
@@ -716,6 +718,7 @@ class _LiquidGlassLensState extends State<LiquidGlassLens>
         shaderBlurDispersion: shaderBlurDispersion,
         shapeCache: !LiquidGlassShapeCacheExclude.of(context),
         shaderClip: widget.shaderClip,
+        viewportFadeWidth: widget.viewportFadeWidth,
         scope: scope,
         child: visible ? clippedChild : null,
       ),
@@ -774,6 +777,7 @@ class _RawLiquidGlassLens extends SingleChildRenderObjectWidget {
   final bool shaderBlurDispersion;
   final bool shapeCache;
   final LiquidGlassShaderClip shaderClip;
+  final double viewportFadeWidth;
   final LiquidGlassLensScope? scope;
 
   const _RawLiquidGlassLens({
@@ -797,6 +801,7 @@ class _RawLiquidGlassLens extends SingleChildRenderObjectWidget {
     required this.shaderBlurDispersion,
     required this.shapeCache,
     required this.shaderClip,
+    required this.viewportFadeWidth,
     required this.scope,
     super.child,
   });
@@ -824,6 +829,7 @@ class _RawLiquidGlassLens extends SingleChildRenderObjectWidget {
       shaderBlurDispersion: shaderBlurDispersion,
       shapeCache: shapeCache,
       shaderClip: shaderClip,
+      viewportFadeWidth: viewportFadeWidth,
       captureRevision: scope?.captureRevision,
       currentImage: scope?.currentImage,
       captureFallback: scope?.captureFallback,
@@ -854,6 +860,7 @@ class _RawLiquidGlassLens extends SingleChildRenderObjectWidget {
       ..shaderBlur = shaderBlur
       ..shaderBlurDispersion = shaderBlurDispersion
       ..shapeCache = shapeCache
+      ..viewportFadeWidth = viewportFadeWidth
       ..shaderClip = shaderClip
       ..captureRevision = scope?.captureRevision
       ..currentImage = scope?.currentImage

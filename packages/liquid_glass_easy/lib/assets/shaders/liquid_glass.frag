@@ -137,6 +137,8 @@ uniform vec2 u_xformOff;
 // The baked shape (liquid_glass_geometry.frag): x = range px, 0 = no bake,
 // y = pad px, zw = texture size px. Bound to a 1x1 image when unused.
 uniform vec4 u_geom;
+// Lens-local right edge and fade distance, in physical pixels.
+uniform vec2 u_viewportFade;
 uniform sampler2D u_geomTex;
 
 
@@ -393,6 +395,10 @@ void main() {
     float invResY = 1.0 / u_resolution.y;
     vec2 uvNorm   = fragPx * invResY;
 
+    float viewportFade = u_viewportFade.y > 0.0
+        ? clamp((u_viewportFade.x - (fragPx.x - u_touch.x)) / u_viewportFade.y, 0.0, 1.0)
+        : 1.0;
+
     // ===============================
     // Lens geometry
     // ===============================
@@ -546,7 +552,7 @@ void main() {
     // ===============================
     // Output composite
     // ===============================
-    frag_color = overlayPremul(base, borderPremul) * u_glassOpacity;
+    frag_color = overlayPremul(base, borderPremul) * u_glassOpacity * viewportFade;
 #else
     if (zoneMask < 0.5) {
         // Outside distortion zone
@@ -566,7 +572,7 @@ void main() {
             u_shapeAaPx, u_rimDarkFade
         );
 
-        frag_color = overlayPremul(base, borderPremul) * u_glassOpacity;
+        frag_color = overlayPremul(base, borderPremul) * u_glassOpacity * viewportFade;
         return;
     }
 
@@ -614,6 +620,6 @@ void main() {
     // ===============================
     // Output composite
     // ===============================
-    frag_color = overlayPremul(base, borderPremul) * u_glassOpacity;
+    frag_color = overlayPremul(base, borderPremul) * u_glassOpacity * viewportFade;
 #endif
 }
