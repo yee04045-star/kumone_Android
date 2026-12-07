@@ -98,6 +98,18 @@ Set<ScrollPosition> _positionsBelowTop(PageRoute<dynamic> route) {
   }
   void visit(Element element) {
     if (element.widget is Offstage && (element.widget as Offstage).offstage) return;
+    if (element is StatefulElement && element.state is NestedScrollViewState) {
+      final nested = element.state as NestedScrollViewState;
+      final outer = nested.outerController;
+      final inner = nested.innerController;
+      final scrolled = [...outer.positions, ...inner.positions].any((position) =>
+          position.hasContentDimensions &&
+          position.pixels > position.minScrollExtent);
+      if (scrolled && outer.hasClients) positions.add(outer.position);
+      // A nested position animates the entire coordinator. Starting another
+      // animation on its inner position cancels/replaces the first one.
+      return;
+    }
     if (element is StatefulElement && element.state is ScrollableState) {
       final position = (element.state as ScrollableState).position;
       if (axisDirectionToAxis(position.axisDirection) == Axis.vertical &&

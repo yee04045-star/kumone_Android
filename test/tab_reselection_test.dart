@@ -74,6 +74,31 @@ void main() {
     });
   }
 
+  testWidgets('one reselect resets both nested body and collapsed header', (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    final nested = GlobalKey<NestedScrollViewState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey: navigator,
+      home: Scaffold(body: NestedScrollView(key: nested,
+        headerSliverBuilder: (_, scrolled) => const [
+          SliverAppBar(title: Text('Search'), expandedHeight: 160),
+        ],
+        body: ListView.builder(itemCount: 100,
+          itemBuilder: (_, i) => SizedBox(height: 50, child: Text('$i'))),
+      )),
+    ));
+    await tester.fling(find.byType(ListView), const Offset(0, -900), 1500);
+    await tester.pumpAndSettle();
+    expect(nested.currentState!.outerController.offset, greaterThan(0));
+    expect(nested.currentState!.innerController.offset, greaterThan(0));
+    final route = ModalRoute.of(tester.element(find.byType(NestedScrollView))) as PageRoute;
+    TabReselection().handle(navigator.currentState!, route,
+      atRoot: true, scrollChildPage: false);
+    await tester.pumpAndSettle();
+    expect(nested.currentState!.outerController.offset, 0);
+    expect(nested.currentState!.innerController.offset, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('top tab shadow gets its own bounds without resizing the tab',
       (tester) async {
     const key = Key('tabs');
