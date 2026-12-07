@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'crossfade_curve.dart';
+import 'playback_completion_gate.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,7 @@ import '../unblock/unblock_service.dart';
 class KumoneAudioHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
   AudioPlayer _player = AudioPlayer();
+  final _completionGate = PlaybackCompletionGate();
   AudioPlayer? _outgoing;
   AudioPlayer? _preparing;
   Timer? _fadeTimer;
@@ -87,10 +89,12 @@ class KumoneAudioHandler extends BaseAudioHandler
         }
       }
     });
-    _playerState = _player.playerStateStream.listen((s) {
+    final boundPlayer = _player;
+    _playerState = boundPlayer.playerStateStream.listen((s) {
+      if (!identical(boundPlayer, _player)) return;
       _broadcastState(s.processingState);
       if (s.processingState == ProcessingState.completed &&
-          _player.loopMode != LoopMode.one) {
+          _player.loopMode != LoopMode.one && _completionGate.complete()) {
         _finishScrobble(completed: true);
         unawaited(skipToNext());
       }
@@ -434,6 +438,7 @@ class KumoneAudioHandler extends BaseAudioHandler
   }
 
   Future<void> _startCurrentPlayback(Track track) async {
+    _completionGate.started();
     unawaited(_player.play());
     _beginScrobble(track);
     unawaited(_preloadNext());
@@ -512,6 +517,7 @@ class KumoneAudioHandler extends BaseAudioHandler
       mediaItem.add(_mediaItem(next));
       _activeLocalAudioPath =
           resolved.isLocalFile ? resolved.url.toFilePath() : null;
+      _completionGate.started();
       _bindPlayer();
       unawaited(_player.play());
       _beginScrobble(next);
@@ -582,6 +588,7 @@ class KumoneAudioHandler extends BaseAudioHandler
     if (_index < 0 || _index >= _tracks.length) return;
     final index = _index;
     final generation = ++_loadGeneration;
+    _completionGate.beginLoad();
     // Silence every audible player before metadata or URL resolution can wait.
     // pause preserves the engine/cache and does not apply a fade-out delay.
     await Future.wait([
@@ -871,10 +878,14 @@ class KumoneAudioHandler extends BaseAudioHandler
     ++_loadGeneration;
     await _cancelCrossfade();
     await _player.seek(position);
+    if (_player.processingState == ProcessingState.ready) {
+      _completionGate.started();
+    }
   }
 
   @override
   Future<void> stop() async {
+    _completionGate.beginLoad();
     ++_loadGeneration;
     await _cancelCrossfade();
     await _player.stop();
@@ -883,6 +894,7 @@ class KumoneAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> skipToNext() async {
+    _completionGate.beginLoad();
     _finishScrobble();
     if (_playNext.isNotEmpty) {
       final next = _playNext.removeAt(0);

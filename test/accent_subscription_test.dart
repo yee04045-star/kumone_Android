@@ -125,42 +125,36 @@ void main() {
     settings.dispose();
   });
 
-  test('following retries only rejected parameter variants and stops on success',
+  test('following matches web payload and never retries rejected parameters',
       () async {
     final client = NeteaseClient.instance;
     await client.setCookies({'MUSIC_U': 'test-session', '__csrf': 'test-csrf'});
     final requests = <RequestOptions>[];
-    int? successAt;
+    var succeeds = true;
     final interceptor = InterceptorsWrapper(onRequest: (options, handler) {
       requests.add(options);
       handler.resolve(Response(requestOptions: options, data:
-          requests.length == successAt ? {'code': 200}
+          succeeds ? {'code': 200}
               : {'code': 400, 'message': '参数错误'}));
     });
     client.dio.interceptors.add(interceptor);
     addTearDown(() => client.dio.interceptors.remove(interceptor));
 
-    for (final stop in [1, 2, 3, null]) {
+    for (final success in [true, false]) {
       requests.clear();
-      successAt = stop;
+      succeeds = success;
       final follow = NeteaseApi.instance.subscribeArtistFromDetail(123, true);
-      if (stop == null) {
-        await expectLater(follow, throwsA(isA<NeteaseException>()));
-      } else {
+      if (success) {
         await follow;
+      } else {
+        await expectLater(follow, throwsA(isA<NeteaseException>()));
       }
-      final payloads = [
-        {'artistId': 123, 'artistIds': '[123]'},
-        {'artistId': '123', 'artistIds': '[123]'},
-        {'artistId': '123', 'artistIds': '["123"]'},
-      ];
-      expect(requests, hasLength(stop ?? 3));
-      for (var i = 0; i < requests.length; i++) {
-        expect(requests[i].uri.path, '/weapi/artist/sub');
-        expect(requests[i].data, NeteaseCrypto.weapi({
-          ...payloads[i], 'csrf_token': 'test-csrf',
-        }));
-      }
+      expect(requests, hasLength(1));
+      expect(requests.single.uri.path, '/weapi/artist/sub');
+      expect(requests.single.uri.queryParameters['csrf_token'], 'test-csrf');
+      expect(requests.single.data, NeteaseCrypto.weapi({
+        'artistId': '123', 'csrf_token': 'test-csrf',
+      }));
     }
   });
 
