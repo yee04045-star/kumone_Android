@@ -207,7 +207,8 @@ class _SearchPageState extends State<SearchPage> {
                         spacing: MediaQuery.sizeOf(context).width >= 600 &&
                             (context.watch<SettingsStore?>()?.wideTopTabs ?? false) ? 20 : 0,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [for (final value in SearchType.values)
+                        children: [for (final value in const [SearchType.all, SearchType.songs,
+                          SearchType.artists, SearchType.albums, SearchType.playlists])
                           Builder(builder: (context) {
                   final selected = value == type;
                   return GlassCategoryChip(menuOptics: true, height: 30,
@@ -318,7 +319,7 @@ class _Results extends StatelessWidget {
         if (type == SearchType.all) ...[
           if (data.songs.isNotEmpty) ...[
             SectionHeader(title: '单曲', topSpacing: 0, bottomSpacing: 4, showChevron: true, onTap: () => onSelectType(SearchType.songs)),
-            ...data.songs.take(20).map(
+            ...data.songs.take(6).map(
                   (track) => TrackActionMenu(
                     track: track,
                     showButton: false,
