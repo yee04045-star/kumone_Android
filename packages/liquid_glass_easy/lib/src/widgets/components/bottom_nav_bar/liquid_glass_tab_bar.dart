@@ -1,3 +1,4 @@
+import '../../lens/render_liquid_glass_lens.dart' show LiquidGlassShaderClip;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -89,6 +90,7 @@ class LiquidGlassTabBar extends StatelessWidget {
     this.alignment = Alignment.bottomCenter,
     this.swell = const LiquidGlassTabBarSwell(),
     this.joinBatch = false,
+    this.singlePassCapsuleBlur = false,
   })  : assert(items.length > 0, 'Provide at least one item'),
         assert(selectedIndex >= 0 && selectedIndex < items.length,
             'selectedIndex out of range');
@@ -114,6 +116,7 @@ class LiquidGlassTabBar extends StatelessWidget {
     this.alignment = Alignment.bottomCenter,
     this.swell = const LiquidGlassTabBarSwell(),
     this.joinBatch = false,
+    this.singlePassCapsuleBlur = false,
   })  : assert(items.length > 0, 'Provide at least one item'),
         assert(selectedIndex >= 0 && selectedIndex < items.length,
             'selectedIndex out of range');
@@ -198,6 +201,9 @@ class LiquidGlassTabBar extends StatelessWidget {
   /// the backdrop. `false` (the default) keeps it on a read of its own. The
   /// moving glass pill and its magnifier never join one.
   final bool joinBatch;
+
+  /// Blur the capsule inside its refraction shader instead of a separate pass.
+  final bool singlePassCapsuleBlur;
 
   /// The tuned capsule look on a light theme: a white frost, a
   /// continuous capsule and a soft contact shadow.
@@ -396,6 +402,7 @@ class LiquidGlassTabBar extends StatelessWidget {
         barLiteGlass: barStyle.liteGlass,
         barSwell: swell,
         capsuleJoinsBatch: joinBatch,
+        singlePassCapsuleBlur: singlePassCapsuleBlur,
         // The bar capsule's contact shadow rides its style's appearance —
         // the same place every lens carries one.
         barShadow: barStyle.appearance.shadow,
@@ -586,6 +593,8 @@ class LiquidGlassTabBar extends StatelessWidget {
     // (`appearance.shadow`): the lens wraps itself in the ring, painting
     // it behind the glass and composing its visibility with the bar's.
     final Widget capsule = LiquidGlassLens(
+      shaderClip: LiquidGlassShaderClip.outlineTracked,
+      useShaderBlur: singlePassCapsuleBlur,
       style: LiquidGlassStyle(
         shape: effectiveShape,
         specular: barStyle.specular,

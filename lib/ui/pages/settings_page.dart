@@ -302,6 +302,12 @@ class SettingsPage extends StatelessWidget {
                 subtitle: const Text('仅当前页面回顶；部分 Android 设备会被系统拦截，可能不生效'),
                 value: settings.statusBarDoubleTapToTop,
                 onChanged: settings.setStatusBarDoubleTapToTop),
+              KumoneGlassSwitchTile(
+                title: const Text('点击回顶'),
+                subtitle: const Text('点当前标签滚回本页顶部；回顶中或已在顶部时再点，返回标签首页'),
+                value: settings.tabTapToTop,
+                onChanged: settings.setTabTapToTop,
+              ),
               ListTile(title: const Text('mini 播放器与 Tab 间距'),
                 subtitle: const Text('按 1206px 参考截图比例：24～36px'),
                 trailing: Text('${settings.miniTabGap.round()}px')),

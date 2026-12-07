@@ -18,6 +18,13 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
     await prefs.setBool('listLazyLoading', value);
   }
+  bool tabTapToTop = false;
+  Future<void> setTabTapToTop(bool value) async {
+    tabTapToTop = value;
+    notifyListeners();
+    await prefs.setBool('tabTapToTop', value);
+  }
+
   bool statusBarDoubleTapToTop = true;
   Future<void> setStatusBarDoubleTapToTop(bool value) async {
     statusBarDoubleTapToTop = value;
@@ -132,6 +139,7 @@ class SettingsStore extends ChangeNotifier {
     customAccent = custom == null ? null : Color(custom).withValues(alpha: 1);
     listLazyLoading = await prefs.getBool('listLazyLoading') ?? true;
     statusBarDoubleTapToTop = await prefs.getBool('statusBarDoubleTapToTop') ?? true;
+    tabTapToTop = await prefs.getBool('tabTapToTop') ?? false;
     final tabs = (await prefs.getStringList('bottomTabOrder'))?.map(int.tryParse)
         .whereType<int>().toList();
     if (tabs != null && tabs.length == 4 && tabs.toSet().length == 4 &&

@@ -7,8 +7,13 @@ import 'package:flutter/material.dart';
 class KumoneShellChromeTransition extends StatefulWidget {
   final bool visible;
   final Widget child;
-  const KumoneShellChromeTransition(
-      {super.key, required this.visible, required this.child});
+  final EdgeInsets paintOverflow;
+  const KumoneShellChromeTransition({
+    super.key,
+    required this.visible,
+    required this.child,
+    this.paintOverflow = EdgeInsets.zero,
+  });
 
   @override
   State<KumoneShellChromeTransition> createState() =>
@@ -63,7 +68,7 @@ class _KumoneShellChromeTransitionState
               animation: _reveal,
               child: SlideTransition(position: _position, child: widget.child),
               builder: (_, child) => ClipRect(
-                clipper: _ChromeRevealClipper(_reveal.value),
+                clipper: _ChromeRevealClipper(_reveal.value, widget.paintOverflow),
                 child: child,
               ),
             )),
@@ -72,14 +77,18 @@ class _KumoneShellChromeTransitionState
 
 class _ChromeRevealClipper extends CustomClipper<Rect> {
   final double progress;
-  const _ChromeRevealClipper(this.progress);
+  final EdgeInsets paintOverflow;
+  const _ChromeRevealClipper(this.progress, this.paintOverflow);
 
   @override
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(0, size.height * (1 - progress) - 32 * progress,
-          size.width, size.height + 8 * progress);
+  Rect getClip(Size size) => Rect.fromLTRB(
+        -paintOverflow.left,
+        size.height * (1 - progress) - (32 + paintOverflow.top) * progress,
+        size.width + paintOverflow.right,
+        size.height + (8 + paintOverflow.bottom) * progress,
+      );
 
   @override
   bool shouldReclip(_ChromeRevealClipper oldClipper) =>
-      oldClipper.progress != progress;
+      oldClipper.progress != progress || oldClipper.paintOverflow != paintOverflow;
 }

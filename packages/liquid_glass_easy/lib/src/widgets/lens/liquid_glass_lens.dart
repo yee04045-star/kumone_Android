@@ -164,6 +164,9 @@ class LiquidGlassLens extends StatefulWidget {
   /// lens's overhang as a dark body.
   final bool honorBackdropAlpha;
 
+  /// Prefer shader blur to a separate backdrop blur for this lens.
+  final bool useShaderBlur;
+
   /// **Internal.** How the Impeller shader pass is clipped — see
   /// [LiquidGlassShaderClip]. The default trims the edge at the exact
   /// outline; the package's moving pills — tab bar, slider, switch — pass
@@ -182,6 +185,7 @@ class LiquidGlassLens extends StatefulWidget {
     this.deform,
     this.restSize,
     this.honorBackdropAlpha = false,
+    this.useShaderBlur = false,
     this.shaderClip = LiquidGlassShaderClip.outlineTracked,
     this.viewportFadeWidth = 0,
     this.child,
@@ -664,7 +668,7 @@ class _LiquidGlassLensState extends State<LiquidGlassLens>
         : LiquidGlassBatch.modeOf(context);
     // In a batch the batch's blur settings apply, otherwise the engine's.
     final bool batched = backdropId != null;
-    final bool shaderBlur = (batched
+    final bool shaderBlur = widget.useShaderBlur || (batched
             ? LiquidGlassBatch.blurMethodOf(context)
             : LiquidGlassConfiguration.blurMethod) ==
         LiquidGlassBlurMethod.shader;

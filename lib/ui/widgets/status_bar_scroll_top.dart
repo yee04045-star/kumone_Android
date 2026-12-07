@@ -52,15 +52,53 @@ class _StatusBarScrollTopState extends State<StatusBarScrollTop> {
   }
 }
 
-void scrollVisibleRouteToTop(BuildContext? navigatorContext) {
-  if (navigatorContext == null) return;
+void scrollVisibleRouteToTop(PageRoute<dynamic>? route) {
+  if (route == null || !route.isCurrent) return;
+  for (final position in _positionsBelowTop(route)) {
+    _animateToTop(position);
+  }
+}
+
+class TabReselection {
+  final _returning = <Route<dynamic>>{};
+
+  void handle(NavigatorState navigator, PageRoute<dynamic> route, {
+    required bool atRoot,
+    required bool scrollChildPage,
+  }) {
+    if (!route.isCurrent) return;
+    if (!atRoot && (!scrollChildPage || _returning.contains(route))) {
+      navigator.popUntil((route) => route.isFirst);
+      return;
+    }
+    if (_returning.contains(route)) return;
+    final positions = _positionsBelowTop(route);
+    if (positions.isEmpty) {
+      if (!atRoot) navigator.popUntil((route) => route.isFirst);
+      return;
+    }
+    _returning.add(route);
+    Future.wait(positions.map(_animateToTop))
+        .whenComplete(() => _returning.remove(route));
+  }
+}
+
+Future<void> _animateToTop(ScrollPosition position) => position.animateTo(
+      position.minScrollExtent,
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
+
+Set<ScrollPosition> _positionsBelowTop(PageRoute<dynamic> route) {
   final positions = <ScrollPosition>{};
+  final subtree = route.subtreeContext;
+  if (subtree == null || !subtree.mounted ||
+      const ['/now-playing', '/wallpaper-crop'].contains(route.settings.name)) {
+    return positions;
+  }
   void visit(Element element) {
     if (element.widget is Offstage && (element.widget as Offstage).offstage) return;
-    final route = ModalRoute.of(element);
-    if (element is StatefulElement && element.state is ScrollableState &&
-        route is PageRoute && route.isCurrent &&
-        !const ['/now-playing', '/wallpaper-crop'].contains(route.settings.name)) {
+    if (element is StatefulElement && element.state is ScrollableState) {
       final position = (element.state as ScrollableState).position;
       if (axisDirectionToAxis(position.axisDirection) == Axis.vertical &&
           position.hasContentDimensions && position.pixels > position.minScrollExtent) {
@@ -69,9 +107,6 @@ void scrollVisibleRouteToTop(BuildContext? navigatorContext) {
     }
     element.visitChildren(visit);
   }
-  (navigatorContext as Element).visitChildren(visit);
-  for (final position in positions) {
-    position.animateTo(position.minScrollExtent,
-      duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
-  }
+  subtree.visitChildElements(visit);
+  return positions;
 }

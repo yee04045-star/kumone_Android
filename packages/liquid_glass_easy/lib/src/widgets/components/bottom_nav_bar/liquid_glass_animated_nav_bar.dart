@@ -242,6 +242,7 @@ class LiquidGlassAnimatedNavBar extends StatefulWidget {
   /// Whether the bar capsule joins an enclosing batch, such as the host's
   /// chrome. Off, it takes a read of its own.
   final bool capsuleJoinsBatch;
+  final bool singlePassCapsuleBlur;
 
   /// iOS-style adaptivity for the whole bar (same contract as
   /// `LiquidGlassStyle.adaptivity`): the bar capsule's tint follows the
@@ -434,6 +435,7 @@ class LiquidGlassAnimatedNavBar extends StatefulWidget {
     this.barLiteGlass = false,
     this.barSwell,
     this.capsuleJoinsBatch = false,
+    this.singlePassCapsuleBlur = false,
     this.barShadow,
     this.pillShadow,
     this.pillLiteGlass = false,
@@ -1875,11 +1877,25 @@ class _LiquidGlassAnimatedNavBarState extends State<LiquidGlassAnimatedNavBar>
                 child: IgnorePointer(
                   // Joins an enclosing batch, such as the host's chrome,
                   // only when asked; otherwise a read of its own.
-                  child: widget.capsuleJoinsBatch
-                      ? LiquidGlassLens(style: capsuleStyle)
-                      : LiquidGlassBatch.exclude(
-                          child: LiquidGlassLens(style: capsuleStyle),
-                        ),
+                  child: widget.singlePassCapsuleBlur
+                      ? ClipRRect(
+                          // Constrain the complete backdrop composite, not
+                          // just the shader's alpha. Windows Skia can retain
+                          // a rectangular filtered input outside the capsule.
+                          borderRadius: BorderRadius.circular(
+                              layout.height * _swellScale / 2),
+                          clipBehavior: Clip.antiAlias,
+                          child: widget.capsuleJoinsBatch
+                              ? LiquidGlassLens(style: capsuleStyle,
+                                  useShaderBlur: true)
+                              : LiquidGlassBatch.exclude(
+                                  child: LiquidGlassLens(style: capsuleStyle,
+                                      useShaderBlur: true)),
+                        )
+                      : widget.capsuleJoinsBatch
+                          ? LiquidGlassLens(style: capsuleStyle)
+                          : LiquidGlassBatch.exclude(
+                              child: LiquidGlassLens(style: capsuleStyle)),
                 ),
               ),
               // The host's chrome, on Skia only, on THIS view's capture: it

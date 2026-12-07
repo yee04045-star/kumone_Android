@@ -1977,19 +1977,6 @@ class CollectionActionMenu extends StatelessWidget {
     return TrackActionMenu(track: Track(id: id, name: '', artists: const [],
       album: const AlbumRef(id: 0, name: ''), durationMs: 0), showButton: false, circularFocus: circularFocus,
       collectionActions: {
-        '下载$kind': () async {
-          final downloads = context.read<DownloadStore>();
-          final settings = context.read<SettingsStore>();
-          final tracks = await songs();
-          var failed = 0;
-          player().showNotice('开始下载$kind' '歌曲');
-          for (final track in tracks) {
-            if (downloads.hasDownloadedOrMatched(track.id)) continue;
-            try { await downloads.download(track, quality: settings.quality, unblock: settings.unblock); }
-            catch (_) { failed++; }
-          }
-          player().showNotice(failed == 0 ? '下载任务完成' : '$failed 首歌曲下载失败');
-        },
         if (libraryActions != null) ...libraryActions! else ...{
         '加入播放': () async {
           final tracks = await songs();

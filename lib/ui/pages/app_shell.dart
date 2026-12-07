@@ -1,10 +1,11 @@
 import 'settings_page.dart';
+import '../widgets/first_launch_notice.dart';
+import '../widgets/top_tab_chrome.dart';
 import '../widgets/source_notice.dart';
 import '../widgets/status_bar_scroll_top.dart';
 import 'package:flutter/cupertino.dart';
 import '../widgets/glass_side_navigation.dart';
 import '../widgets/shell_chrome_transition.dart';
-import '../widgets/first_launch_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
@@ -38,7 +39,7 @@ class _ContentNavigatorObserver extends NavigatorObserver {
     }
   }
 
-  bool get createdPlaylists => _routes.whereType<PageRoute<dynamic>>().lastOrNull?.settings.name == '/created-playlists';
+  PageRoute<dynamic>? get currentPage => _routes.whereType<PageRoute<dynamic>>().lastOrNull;
 
   bool get atRoot => _routes.whereType<PageRoute<dynamic>>().length <= 1;
 
@@ -107,6 +108,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int tab = 0;
+  final _tabReselection = TabReselection();
   final _navigatorKeys = List.generate(4, (_) => GlobalKey<NavigatorState>());
   GlobalKey<NavigatorState> get _contentNavigatorKey => _navigatorKeys[tab];
   final _fullscreenByTab = List.filled(4, false);
@@ -171,7 +173,14 @@ class _AppShellState extends State<AppShell> {
       });
       _tabNotifier.value = index;
     } else {
-      _contentNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+      final navigator = _contentNavigatorKey.currentState;
+      final observer = _contentObservers[index];
+      final page = observer.currentPage;
+      if (navigator == null || page == null) return;
+      _tabReselection.handle(navigator, page,
+        atRoot: observer.atRoot,
+        scrollChildPage: context.read<SettingsStore>().tabTapToTop,
+      );
     }
   }
 
@@ -287,7 +296,11 @@ class _AppShellState extends State<AppShell> {
                             KumoneGlassOptics.backingOpacity(brightness)),
                     blur: context.watch<SettingsStore>().chromeBlur),
                 selectedIndex: context.watch<SettingsStore>().bottomTabOrder.indexOf(tab),
-                onChanged: (index) => _setTab(context.read<SettingsStore>().bottomTabOrder[index]),
+                onChanged: (index) {
+                  // The plain glass fallback also calls onChanged on reselect.
+                  final next = context.read<SettingsStore>().bottomTabOrder[index];
+                  if (next != tab) _setTab(next);
+                },
                 onReselected: (index) => _setTab(context.read<SettingsStore>().bottomTabOrder[index]),
                 itemStyle: LiquidGlassTabItemStyle(
                   selectedColor: scheme.primary,
@@ -316,31 +329,46 @@ class _AppShellState extends State<AppShell> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final cs = Theme.of(context).colorScheme;
     const order = [2, 0, 1, 3];
-    final libraryRoot = tab == 3 && _contentObservers[3].atRoot;
-    final creating = _contentObservers[tab].createdPlaylists;
+    final observer = _contentObservers[tab];
+    final libraryRoot = tab == 3 && observer.atRoot;
+    final creating = tab == 3 &&
+        observer.currentPage?.settings.name == '/created-playlists';
+
     void select(int index) {
       if (index == 3 && creating) {
-        final pageContext = _contentNavigatorKey.currentContext!;
-        createPlaylistFromList(pageContext, context.read<AccountStore>());
-        return;
+        final pageContext = _contentNavigatorKey.currentContext;
+        if (pageContext != null) {
+          createPlaylistFromList(pageContext, context.read<AccountStore>());
+        }
+      } else if (index == 3 && libraryRoot) {
+        _contentNavigatorKey.currentState?.push(kumonePageRoute(
+          const SettingsPage(),
+          settings: const RouteSettings(name: '/settings'),
+        ));
+      } else {
+        _setTab(index);
       }
-      if (index == 3 && libraryRoot) {
-        _contentNavigatorKey.currentState?.push(kumonePageRoute(const SettingsPage(),
-          settings: const RouteSettings(name: '/settings')));
-      } else { _setTab(index); }
     }
-    return LiquidGlassTabBar(width: wideTabWidth(MediaQuery.sizeOf(context)), height: 42, margin: EdgeInsets.zero,
+    return LiquidGlassTabBar(
+      singlePassCapsuleBlur: true,
+      width: wideTabWidth(MediaQuery.sizeOf(context)), height: 42, margin: EdgeInsets.zero,
       swell: const LiquidGlassTabBarSwell(grip: 0, damping: 36, releaseDamping: 36),
       style: KumoneGlassOptics.applyTo(dark ? LiquidGlassTabBar.defaultDarkStyle : LiquidGlassTabBar.defaultStyle,
         Theme.of(context).brightness).copyWith(blur: settings.chromeBlur,
+        // The shell paints the outer shadow separately, outside the clip.
+        shadow: const LiquidGlassShadow(visible: false),
         color: (dark ? Colors.black : Colors.white).withValues(alpha:
           settings.chromeBackingOpacity ?? KumoneGlassOptics.backingOpacity(Theme.of(context).brightness))),
       selectedIndex: order.indexOf(tab),
-      onChanged: (i) => select(order[i]), onReselected: (i) => select(order[i]),
+      onChanged: (i) {
+        if (order[i] != tab) _setTab(order[i]);
+      },
+      onReselected: (i) => select(order[i]),
       itemStyle: LiquidGlassTabItemStyle(selectedColor: cs.primary,
         unselectedColor: cs.onSurface, iconSize: 26, underGlassIconSize: 28),
       items: [for (final i in order) LiquidGlassTabBarItem(
-        icon: i == 3 && creating ? CupertinoIcons.add : i == 3 && libraryRoot ? CupertinoIcons.gear_alt : _selectedIcon(i),
+        icon: i == 3 && creating ? CupertinoIcons.add
+            : i == 3 && libraryRoot ? CupertinoIcons.gear_alt : _selectedIcon(i),
         iconBuilder: i == 3 && !libraryRoot && !creating ? (context, glyph) {
           final url = context.watch<AccountStore>().profile?.avatarUrl;
           return Artwork(url: url, size: 28, radius: 14, circle: true, shadow: false);
@@ -400,7 +428,7 @@ class _AppShellState extends State<AppShell> {
             enabled: context.watch<SettingsStore>().statusBarDoubleTapToTop && !_isNowPlayingFullscreen,
             onDoubleTap: () {
               if (ModalRoute.of(context)?.isCurrent != true) return;
-              scrollVisibleRouteToTop(_contentNavigatorKey.currentContext);
+              scrollVisibleRouteToTop(_contentObservers[tab].currentPage);
             },
             child: Scaffold(
             resizeToAvoidBottomInset: false,
@@ -436,9 +464,12 @@ class _AppShellState extends State<AppShell> {
                     width: wideTabWidth(MediaQuery.sizeOf(context)), height: 42,
                     child: MediaQuery.removePadding(context: context,
                       removeTop: true, removeBottom: true,
-                      child: KumoneShellChromeTransition(visible: !_isNowPlayingFullscreen,
-                        child: ClipRRect(borderRadius: BorderRadius.circular(21),
-                          child: _wideTopNavigation(context))))) ,
+                      child: KumoneTopTabChrome(
+                        visible: !_isNowPlayingFullscreen,
+                        child: _wideTopNavigation(context),
+                      ),
+                    ),
+                  ),
                 if (wide && !topTabs)
                   Positioned.fill(
                     bottom: hasTrack ? (hasNotice ? 102 : 82) : 0,
