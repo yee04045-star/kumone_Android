@@ -39,7 +39,7 @@ class LibraryPage extends StatelessWidget {
         body: ListView(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),children: [
           ListTile(
-              leading: const Icon(Icons.login),
+              leading: const Icon(CupertinoIcons.person_crop_circle),
               title: const Text('登录后查看在线音乐库'),
               onTap: () => Navigator.of(context)
                   .push(kumonePageRoute(const LoginPage()))),
@@ -81,7 +81,7 @@ class LibraryPage extends StatelessWidget {
               child: Row(
                 children: [
                   Artwork(fadeIn: true, 
-                    url: profile.avatarUrl,
+                    url: account.avatarUrl,
                     resolveUrl: () => account.api.userAvatar(profile.userId),
                     size: 64,
                     radius: 32,

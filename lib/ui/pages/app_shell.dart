@@ -370,7 +370,7 @@ class _AppShellState extends State<AppShell> {
         icon: i == 3 && creating ? CupertinoIcons.add
             : i == 3 && libraryRoot ? CupertinoIcons.gear_alt : _selectedIcon(i),
         iconBuilder: i == 3 && !libraryRoot && !creating ? (context, glyph) {
-          final url = context.watch<AccountStore>().profile?.avatarUrl;
+          final url = context.watch<AccountStore>().avatarUrl;
           return Artwork(url: url, size: 28, radius: 14, circle: true, shadow: false);
         } : null)],
     );

@@ -507,6 +507,7 @@ class SettingsPage extends StatelessWidget {
               ),
               KumoneGlassSwitchTile(title: const Text('逐词歌词高亮'),
                 value: settings.verbatim, onChanged: settings.setVerbatim),
+              if (settings.verbatim)
               KumoneGlassSwitchTile(title: const Text('流动式逐词高亮'),
                 subtitle: const Text('高亮在文字内部平滑推进，需要逐词时间戳'),
                 value: settings.flowingWordHighlight,
@@ -581,7 +582,15 @@ class SettingsPage extends StatelessWidget {
       if (item is _SettingsHeader) current = groups[item.title] ?? current;
       (sections[current] ??= []).add(item);
     }
-    if (category != null) return sections[category] ?? [];
+    if (category != null) {
+      return [
+        for (final item in sections[category] ?? <Widget>[])
+          if (item is Divider)
+            Divider(height: item.height, thickness: .5,
+              color: Theme.of(context).dividerColor.withValues(alpha: .16))
+          else item,
+      ];
+    }
     return [for (final name in sections.keys) Container(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(
         color: Theme.of(context).dividerColor.withValues(alpha: .16), width: .5))),

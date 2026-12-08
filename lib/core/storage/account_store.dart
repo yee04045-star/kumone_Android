@@ -2,10 +2,26 @@ import 'package:flutter/foundation.dart';
 import '../api/netease_api.dart';
 import '../api/netease_client.dart';
 import '../models/models.dart';
+import 'account_snapshot.dart';
+import 'account_avatar.dart';
 
 class AccountStore extends ChangeNotifier {
   final api = NeteaseApi.instance;
   UserProfile? profile;
+  String? _localAvatar;
+  int? _localAvatarUid;
+  String? get avatarUrl => _localAvatarUid == profile?.userId
+      ? _localAvatar ?? profile?.avatarUrl : profile?.avatarUrl;
+
+  Future<void> _cacheAvatar() async {
+    final user = profile;
+    if (user == null || user.avatarUrl == null) return;
+    final local = await AccountAvatar.cache(user.userId, user.avatarUrl!);
+    if (profile?.userId != user.userId || local == null) return;
+    _localAvatarUid = user.userId;
+    _localAvatar = local;
+    notifyListeners();
+  }
   Set<int> likedIds = {};
   int likedRevision = 0;
   List<PlaylistSummary> playlists = [];
@@ -41,6 +57,32 @@ class AccountStore extends ChangeNotifier {
     return playlists.isNotEmpty ? playlists.first : null;
   }
 
+  Future<void> _saveSnapshot() async {
+    final value = profile;
+    if (value == null || !hasAuthCookie) return;
+    try {
+      await AccountSnapshot.write(NeteaseClient.instance.cookies['MUSIC_U'] ?? '',
+        value, playlists, likedIds, likedAlbums, likedArtists);
+    } catch (_) { /* Persistence must not fail account operations. */ }
+  }
+
+  Future<void> _restoreSnapshot() async {
+    final data = await AccountSnapshot.read(NeteaseClient.instance.cookies['MUSIC_U'] ?? '');
+    if (data == null || profile != null) return;
+    try {
+      final cached = UserProfile.fromJson(Map<String, dynamic>.from(data['profile'] as Map));
+      if (cached.userId <= 0) return;
+      profile = cached;
+      _localAvatar = await AccountAvatar.saved(cached.userId);
+      _localAvatarUid = cached.userId;
+      playlists = (data['playlists'] as List).map((v) => PlaylistSummary.fromJson(Map<String, dynamic>.from(v as Map))).toList();
+      likedIds = (data['likedIds'] as List).whereType<int>().toSet();
+      likedAlbums = (data['albums'] as List).map((v) => AlbumSummary.fromJson(Map<String, dynamic>.from(v as Map))).toList();
+      likedArtists = (data['artists'] as List).map((v) => ArtistSummary.fromJson(Map<String, dynamic>.from(v as Map))).toList();
+      notifyListeners();
+    } catch (_) { /* Ignore incomplete snapshots. */ }
+  }
+
   /// Mirrors the iOS bootstrap contract:
   /// MUSIC_U cookie -> /weapi/w/nuser/account/get -> profile -> library.
   /// A valid cookie without a profile is deliberately not considered logged in.
@@ -56,8 +98,13 @@ class AccountStore extends ChangeNotifier {
         profile = null;
         playlists = [];
         likedIds = {};
+        likedAlbums = [];
+        likedArtists = [];
+        await AccountSnapshot.clear();
         return false;
       }
+
+      await _restoreSnapshot();
 
       // Refresh before reading account/library state so the first library
       // request does not race a just-restored session. Failure is harmless for
@@ -67,10 +114,13 @@ class AccountStore extends ChangeNotifier {
       if (fetched == null || fetched.userId <= 0) {
         lastError =
             '已获取登录 Cookie（MUSIC_U），但 /w/nuser/account/get 没有返回有效用户资料';
-        profile = null;
-        return false;
+        return isLoggedIn;
+      }
+      if (profile != null && profile!.userId != fetched.userId) {
+        playlists = []; likedIds = {}; likedAlbums = []; likedArtists = [];
       }
       profile = fetched;
+      await _saveSnapshot();
 
       // Library data is best-effort and must not invalidate the account itself.
       await refreshLibrary();
@@ -94,11 +144,17 @@ class AccountStore extends ChangeNotifier {
       }
 
       await _ensureLikedIdsFallback();
+      await _cacheAvatar();
+      await _saveSnapshot();
       return true;
     } catch (e) {
       lastError = '$e';
-      profile = null;
-      return false;
+      if (e is NeteaseException && (e.code == 301 || e.code == 401)) {
+        profile = null; playlists = []; likedIds = {};
+        likedAlbums = []; likedArtists = [];
+        await AccountSnapshot.clear();
+      }
+      return isLoggedIn;
     } finally {
       bootstrapped = true;
       loading = false;
@@ -131,6 +187,7 @@ class AccountStore extends ChangeNotifier {
     // Keep these best-effort so a sublist endpoint failure never hides the rest
     // of the user's library.
     await refreshSublists();
+    await _saveSnapshot();
     notifyListeners();
   }
 
@@ -300,6 +357,7 @@ class AccountStore extends ChangeNotifier {
     try {
       await api.likeTrack(id, next);
       likedRevision++;
+      await _saveSnapshot();
     } catch (e) {
       if (next) {
         likedIds.remove(id);
@@ -315,6 +373,7 @@ class AccountStore extends ChangeNotifier {
 
   Future<void> logout() async {
     await api.logout();
+    await AccountSnapshot.clear();
     profile = null;
     likedIds = {};
     playlists = [];
@@ -333,6 +392,7 @@ class AccountStore extends ChangeNotifier {
     try {
       likedArtists = await api.likedArtists();
     } catch (_) {}
+    await _saveSnapshot();
     notifyListeners();
   }
 }
