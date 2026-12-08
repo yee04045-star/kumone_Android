@@ -325,7 +325,7 @@ class _PlaylistListPageState extends State<_PlaylistListPage> {
               return SizedBox(
                 height: MediaQuery.sizeOf(context).height * .55,
                 child: Center(
-                  child: KumoneLoadingText(widget.subscribed ? '还没有收藏歌单' : '还没有创建歌单'),
+                  child: widget.subscribed ? const KumoneLoadingText('还没有收藏歌单') : const SizedBox.shrink(),
                 ),
               );
             }

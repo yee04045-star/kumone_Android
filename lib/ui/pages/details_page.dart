@@ -1143,10 +1143,10 @@ class _DailyPageState extends State<DailyPage> {
     else { _load(); }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refreshing = false}) async {
     if (!mounted) return;
     setState(() {
-      loading = true;
+      if (!refreshing) loading = true;
       error = null;
     });
     try {
@@ -1189,7 +1189,9 @@ class _DailyPageState extends State<DailyPage> {
               child: const _DailyLoading())
           : songs.isEmpty
               ? _DetailError(message: error ?? '暂无每日推荐', onRetry: _load)
-              : ListView.builder(
+              : KumoneGlassRefresh.adaptive(
+                onRefresh: () => _load(refreshing: true),
+                child: ListView.builder(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
                   padding: EdgeInsets.only(top: kumoneToolbarInset(context), bottom: KumoneBottomOverlayInset.of(context) + 24),
                   itemCount: songs.length + 1,
@@ -1219,6 +1221,7 @@ class _DailyPageState extends State<DailyPage> {
                     );
                   },
                 ),
+              ),
     ));
   }
 }

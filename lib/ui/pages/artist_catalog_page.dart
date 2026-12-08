@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import '../../core/storage/settings_store.dart';
 import '../widgets/content_fade.dart';
+import '../widgets/glass_refresh.dart';
 import '../widgets/loading_placeholder.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -24,6 +25,7 @@ class _ArtistCatalogPageState extends State<ArtistCatalogPage> {
   final albums = <AlbumSummary>[];
   bool busy = false, more = true;
   int offset = 0;
+  int _requestEpoch = 0;
   String? error;
   @override void initState() {
     super.initState();
@@ -32,16 +34,19 @@ class _ArtistCatalogPageState extends State<ArtistCatalogPage> {
     });
     load();
   }
-  Future<void> load() async {
-    if (busy || !more) return;
+  Future<void> load({bool refreshing = false}) async {
+    if (!refreshing && (busy || !more)) return;
+    final epoch = ++_requestEpoch;
+    final requestOffset = refreshing ? 0 : offset;
     setState(() { busy = true; error = null; });
     try {
       final api = NeteaseApi.instance;
       final batch = widget.albums
-          ? await api.artistAlbums(widget.artistId, limit: 30, offset: offset)
-          : await api.artistSongs(widget.artistId, limit: 30, offset: offset);
-      if (!mounted) return;
-      offset += batch.length;
+          ? await api.artistAlbums(widget.artistId, limit: 30, offset: requestOffset)
+          : await api.artistSongs(widget.artistId, limit: 30, offset: requestOffset);
+      if (!mounted || epoch != _requestEpoch) return;
+      if (refreshing) { songs.clear(); albums.clear(); }
+      offset = requestOffset + batch.length;
       if (widget.albums) {
         final ids = albums.map((a) => a.id).toSet();
         final fresh = batch.cast<AlbumSummary>().where((a) => ids.add(a.id)).toList();
@@ -53,13 +58,17 @@ class _ArtistCatalogPageState extends State<ArtistCatalogPage> {
         songs.addAll(fresh);
         more = batch.length >= 30 && fresh.isNotEmpty;
       }
-    } catch (_) {
-      if (mounted) {
-        error = '加载失败';
-        context.read<PlayerController>().showNotice('加载失败，请重试');
+    } catch (e) {
+      if (mounted && epoch == _requestEpoch) {
+        if (refreshing) {
+          debugPrint('Unable to refresh artist catalog: $e');
+        } else {
+          error = '加载失败';
+          context.read<PlayerController>().showNotice('加载失败，请重试');
+        }
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted && epoch == _requestEpoch) setState(() => busy = false);
     }
   }
   @override void dispose() { scroll.dispose(); super.dispose(); }
@@ -67,7 +76,9 @@ class _ArtistCatalogPageState extends State<ArtistCatalogPage> {
     final player = context.read<PlayerController>();
     return Scaffold(extendBodyBehindAppBar: true,
       appBar: const KumoneGlassAppBar(title: SizedBox.shrink()),
-      body: CustomScrollView(
+      body: KumoneGlassRefresh.adaptive(
+        onRefresh: () => load(refreshing: true),
+        child: CustomScrollView(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),controller: scroll, slivers: [
         SliverToBoxAdapter(child: SizedBox(height: kumoneToolbarInset(context))),
         if (widget.albums) SliverPadding(padding: const EdgeInsets.all(16),
@@ -114,6 +125,6 @@ class _ArtistCatalogPageState extends State<ArtistCatalogPage> {
         else if (error != null) SliverToBoxAdapter(child: Center(
           child: TextButton(onPressed: load, child: const Text('加载失败，点击重试')))),
         SliverToBoxAdapter(child: SizedBox(height: KumoneBottomOverlayInset.of(context) + 24)),
-      ]));
+      ])));
   }
 }

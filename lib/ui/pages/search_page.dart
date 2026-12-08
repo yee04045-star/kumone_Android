@@ -13,6 +13,7 @@ import '../../core/models/models.dart';
 import '../../core/player/player_controller.dart';
 import '../widgets/common.dart';
 import '../widgets/glass_category_chip.dart';
+import '../widgets/glass_refresh.dart';
 import 'details_page.dart';
 import '../theme/app_theme.dart';
 
@@ -110,13 +111,13 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
-  Future<void> _search() async {
+  Future<void> _search({bool refreshing = false}) async {
     final query = controller.text.trim();
     if (query.isEmpty) return;
     debounce?.cancel();
     final token = ++requestEpoch;
     final selectedType = type;
-    setState(() { loading = true; loadingMore = false; hasMore = false; });
+    setState(() { if (!refreshing) loading = true; loadingMore = false; hasMore = false; });
     try {
       SearchResult loaded;
       if (selectedType == SearchType.all) {
@@ -154,7 +155,9 @@ class _SearchPageState extends State<SearchPage> {
       hasMore = selectedType != SearchType.all && nextOffset >= 30;
     } catch (e) {
       if (mounted && token == requestEpoch) {
-        context.read<PlayerController>().showNotice('搜索失败：$e');
+        if (!refreshing) {
+          context.read<PlayerController>().showNotice('搜索失败：$e');
+        }
       }
     }
     if (mounted && token == requestEpoch) setState(() => loading = false);
@@ -233,7 +236,9 @@ class _SearchPageState extends State<SearchPage> {
           ),
         ),
       ],
-      body: NotificationListener<ScrollNotification>(
+      body: KumoneGlassRefresh.adaptive(
+        onRefresh: () => _search(refreshing: true),
+        child: NotificationListener<ScrollNotification>(
         onNotification: (event) {
           if (event.depth == 0 && event.metrics.axis == Axis.vertical &&
               event.metrics.extentAfter < 400 &&
@@ -246,19 +251,23 @@ class _SearchPageState extends State<SearchPage> {
           ? (type == SearchType.all ? const SearchOverviewPlaceholder() : KumoneLoadingPlaceholder(grid: type != SearchType.all && type != SearchType.songs,
               circle: type == SearchType.artists))
           : data == null
-              ? const Center(child: Text('输入关键词开始搜索'))
+              ? ListView(physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+                  children: const [SizedBox(height: 180), Center(child: Text('输入关键词开始搜索'))])
               : data.songs.isEmpty &&
                       data.albums.isEmpty &&
                       data.artists.isEmpty &&
                       data.playlists.isEmpty
-                  ? _SearchEmpty(query: submittedQuery ?? controller.text)
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+                      children: [_SearchEmpty(query: submittedQuery ?? controller.text)],
+                    )
                   : _Results(
                       data: data,
                       type: type,
                       player: player,
                       onSelectType: _selectType,
                     )),
-        ])),
+        ]))),
     ));
   }
 }
@@ -312,7 +321,7 @@ class _Results extends StatelessWidget {
     }
     return ListView(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
-      physics: const ClampingScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
       padding:
           EdgeInsets.only(bottom: KumoneBottomOverlayInset.of(context) + 24),
       children: [
@@ -438,7 +447,7 @@ class KumoneSearchResultGrid extends StatelessWidget {
     final count = artist ? data.artists.length : album ? data.albums.length : data.playlists.length;
     return GridView.builder(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
-      physics: const ClampingScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
       padding: EdgeInsets.fromLTRB(16, 16, 16,
         KumoneBottomOverlayInset.of(context) + 24),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
