@@ -251,14 +251,14 @@ class _SearchPageState extends State<SearchPage> {
           ? (type == SearchType.all ? const SearchOverviewPlaceholder() : KumoneLoadingPlaceholder(grid: type != SearchType.all && type != SearchType.songs,
               circle: type == SearchType.artists))
           : data == null
-              ? ListView(physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+              ? ListView(physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                   children: const [SizedBox(height: 180), Center(child: Text('输入关键词开始搜索'))])
               : data.songs.isEmpty &&
                       data.albums.isEmpty &&
                       data.artists.isEmpty &&
                       data.playlists.isEmpty
                   ? ListView(
-                      physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+                      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                       children: [_SearchEmpty(query: submittedQuery ?? controller.text)],
                     )
                   : _Results(
@@ -321,7 +321,7 @@ class _Results extends StatelessWidget {
     }
     return ListView(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
-      physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       padding:
           EdgeInsets.only(bottom: KumoneBottomOverlayInset.of(context) + 24),
       children: [
@@ -447,7 +447,7 @@ class KumoneSearchResultGrid extends StatelessWidget {
     final count = artist ? data.artists.length : album ? data.albums.length : data.playlists.length;
     return GridView.builder(
           scrollCacheExtent: ScrollCacheExtent.pixels((context.watch<SettingsStore?>()?.listLazyLoading ?? true) ? 0 : 1000),
-      physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       padding: EdgeInsets.fromLTRB(16, 16, 16,
         KumoneBottomOverlayInset.of(context) + 24),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(

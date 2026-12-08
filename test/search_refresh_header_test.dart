@@ -14,15 +14,23 @@ void main() {
         )],
         body: KumoneGlassRefresh.adaptive(
           onRefresh: () async { refreshed++; },
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+          child: Stack(children: [Positioned.fill(child: ListView(
+            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
             children: const [SizedBox(height: 100, child: Text('Result'))],
-          ),
+          ))]),
         ),
       ),
     )));
     final before = tester.getTopLeft(find.byKey(headerKey));
-    await tester.drag(find.text('Result'), const Offset(0, 420));
+    final resultBefore = tester.getTopLeft(find.text('Result'));
+    final gesture = await tester.startGesture(tester.getCenter(find.text('Result')));
+    await gesture.moveBy(const Offset(0, 180));
+    await tester.pump();
+    expect(tester.getTopLeft(find.text('Result')).dy, greaterThan(resultBefore.dy));
+    expect(tester.getTopLeft(find.byKey(headerKey)), before);
+    await gesture.moveBy(const Offset(0, 180));
+    await tester.pump();
+    await gesture.up();
     await tester.pumpAndSettle();
     expect(refreshed, 1);
     expect(tester.getTopLeft(find.byKey(headerKey)), before);
