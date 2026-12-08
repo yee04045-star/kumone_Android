@@ -20,10 +20,15 @@ class QueuePage extends StatelessWidget {
         ? Colors.white
         : Colors.black87;
     final secondaryForeground = foreground.withValues(alpha: .72);
-    return Theme(data: theme, child: SafeArea(
-      child: _QueueResizeHost(primary: primary, secondary: secondary,
-        foreground: foreground, secondaryForeground: secondaryForeground),
-    ));
+    return Theme(data: theme, child: Stack(children: [
+      Positioned.fill(child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).pop(),
+        child: const SizedBox.expand(),
+      )),
+      SafeArea(child: _QueueResizeHost(primary: primary, secondary: secondary,
+        foreground: foreground, secondaryForeground: secondaryForeground)),
+    ]));
   }
 }
 
@@ -113,7 +118,8 @@ class _GlassQueueSurface extends StatelessWidget {
         interactive: false,
         radius: 28,
         backingOpacity: opacity,
-        child: Material(color: Colors.transparent, child: child),
+        child: Listener(behavior: HitTestBehavior.opaque,
+          child: Material(color: Colors.transparent, child: child)),
       ),
     );
   }

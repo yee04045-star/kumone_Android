@@ -2,6 +2,7 @@ import '../widgets/accent_color_picker.dart';
 import 'package:flutter/cupertino.dart';
 import '../widgets/liquid_surface.dart';
 import 'package:flutter/material.dart';
+import '../widgets/compact_glass_dialog.dart';
 import 'wallpaper_crop_page.dart';
 import 'source_settings_page.dart';
 import 'package:flutter/services.dart';
@@ -596,10 +597,13 @@ class SettingsPage extends StatelessWidget {
   ) async {
     final confirmed = await kumoneDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('清理缓存'),
-        content: const Text('将删除已经下载的预加载音频和第三方音源缓存。当前正在播放的本地音频会保留，以免中断播放。'),
-        actions: [
+      builder: (dialogContext) => KumoneCompactGlassDialog(children: [
+        Align(alignment: Alignment.centerLeft,
+          child: Text('清理缓存', style: Theme.of(dialogContext).textTheme.titleLarge)),
+        const SizedBox(height: 16),
+        const Text('将删除已经下载的预加载音频和第三方音源缓存。当前正在播放的本地音频会保留，以免中断播放。'),
+        const SizedBox(height: 12),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('取消'),
@@ -608,8 +612,8 @@ class SettingsPage extends StatelessWidget {
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('清理'),
           ),
-        ],
-      ),
+        ]),
+      ]),
     );
     if (confirmed != true) return;
 
