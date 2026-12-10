@@ -478,7 +478,7 @@ class SettingsPage extends StatelessWidget {
                 trailing: Text('${(settings.lyricFontScale * 100).round()}%'),
               ),
               KumoneGlassSlider(value: settings.lyricFontScale,
-                min: .8, max: 1.8,
+                min: .8, max: 2.2,
                 onChanged: settings.previewLyricFontScale,
                 onChangeEnd: settings.saveLyricFontScale),
               Align(alignment: Alignment.centerRight,

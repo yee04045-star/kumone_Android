@@ -39,7 +39,6 @@ class _PlaylistPageState extends State<PlaylistPage>
   String? error;
   bool _animateSongs = true;
   bool _busySubscription = false;
-  String _query = '';
   @override
   void initState() {
     super.initState();
@@ -184,10 +183,7 @@ class _PlaylistPageState extends State<PlaylistPage>
     }
 
     final playlist = detail!;
-    final query = _query.trim().toLowerCase();
-    final visibleTracks = query.isEmpty ? tracks : tracks.where((track) =>
-        '${track.name} ${track.artistNames} ${track.album.name}'
-            .toLowerCase().contains(query)).toList();
+    final visibleTracks = tracks;
     final isUserLikedPlaylist = account.isLoggedIn &&
         (playlist.id == account.likedPlaylist?.id || playlist.name.trim() == '我喜欢的音乐');
     return CachedEntrySnapshot(identity: _cacheKey, family: 'playlist', ready: !loading, child: Scaffold(
@@ -331,18 +327,6 @@ class _PlaylistPageState extends State<PlaylistPage>
                     ),
               ),
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                child: KumoneGlassSearchField(fadeIn: true, 
-                  onChanged: (value) => setState(() => _query = value),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(CupertinoIcons.search),
-                    hintText: '搜索此歌单的歌曲、歌手或专辑',
-                  ),
-                ),
-              ),
-            ),
             if (tracks.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(
@@ -443,7 +427,7 @@ class _PlaylistPageState extends State<PlaylistPage>
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: _DetailError(
-                  message: query.isEmpty ? '这个歌单没有返回可展示的歌曲' : '没有匹配的歌曲',
+                  message: '这个歌单没有返回可展示的歌曲',
                 ),
               ),
             SliverPadding(padding: EdgeInsets.only(bottom: KumoneBottomOverlayInset.of(context) + 24)),
@@ -541,7 +525,8 @@ class _PlaylistLoading extends StatelessWidget {
           Row(children: [Expanded(child: block(34, radius: 17)),
             const SizedBox(width: 10), block(36, width: 36, radius: 18)]),
         ],
-        const SizedBox(height: 20), block(40, radius: 26), const SizedBox(height: 16),
+        const SizedBox(height: 20),
+        block(13, width: 72), const SizedBox(height: 10),
         for (var i = 0; i < 8; i++) Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [block(52, width: 52, radius: 9),

@@ -130,6 +130,9 @@ class LiquidGlassLens extends StatefulWidget {
   /// a merged member has no refraction band of its own to deepen.
   final LiquidGlassTouch? touch;
 
+  /// Limit pointer acquisition to a top drag handle; content stays inert.
+  final double? touchRegionHeight;
+
   /// Content rendered on top of the glass, clipped to the lens shape.
   final Widget? child;
 
@@ -182,6 +185,7 @@ class LiquidGlassLens extends StatefulWidget {
     this.opacity = 1,
     this.useImpellerBackdrop,
     this.touch,
+    this.touchRegionHeight,
     this.deform,
     this.restSize,
     this.honorBackdropAlpha = false,
@@ -459,8 +463,13 @@ class _LiquidGlassLensState extends State<LiquidGlassLens>
           behavior: HitTestBehavior.translucent,
           // The pointer id goes with every event: a Listener reports all of
           // them, and the driver holds one finger's worth of state.
-          onPointerDown: (event) =>
-              driver.down(event.localPosition, rest, pointer: event.pointer),
+          onPointerDown: (event) {
+            final height = widget.touchRegionHeight;
+            if (height == null || (event.localPosition.dy >= 0 &&
+                event.localPosition.dy < height)) {
+              driver.down(event.localPosition, rest, pointer: event.pointer);
+            }
+          },
           // Accumulate deltas, not positions — the box is deforming under
           // the finger, so a lens-local position would feed back on itself.
           onPointerMove: (event) =>

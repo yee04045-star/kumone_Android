@@ -62,7 +62,7 @@ class LibraryPage extends StatelessWidget {
             actions: [
               Padding(padding: const EdgeInsets.only(right: 8),
                 child: SizedBox(width: 42, height: 42,
-                  child: KumoneLiquidSurface(radius: 999, interactive: false,
+                  child: KumoneLiquidSurface(radius: 999,
                     backingOpacity: context.watch<SettingsStore>().menuBackingOpacity,
                     blur: context.watch<SettingsStore>().songMenuBlur,
                     child: IconButton(

@@ -30,7 +30,7 @@ Widget? _iosBackButton(BuildContext context, bool automaticallyImplyLeading) {
   final settings = context.watch<SettingsStore?>();
   return Padding(padding: const EdgeInsets.only(left: 10),
     child: Center(child: SizedBox(width: 42, height: 42,
-    child: KumoneLiquidSurface(radius: 999, interactive: false,
+    child: KumoneLiquidSurface(radius: 999,
       backingOpacity: settings?.menuBackingOpacity ?? .5,
       blur: settings?.songMenuBlur ?? 3,
       child: IconButton(
@@ -985,6 +985,8 @@ class TrackActionMenu extends StatefulWidget {
   final double playerIconSize;
   final Color? glassMenuPrimary;
   final Color? glassMenuSecondary;
+  final bool playerMenuAbove;
+  final bool playerMenuBeside;
   final bool showButton;
   final Widget? child;
 
@@ -1006,6 +1008,8 @@ class TrackActionMenu extends StatefulWidget {
     this.playerIconSize = 23,
     this.glassMenuPrimary,
     this.glassMenuSecondary,
+    this.playerMenuAbove = false,
+    this.playerMenuBeside = false,
     this.showButton = true,
     this.child,
   });
@@ -1129,21 +1133,34 @@ class _TrackActionMenuState extends State<TrackActionMenu> {
     final overlayBox = overlay.context.findRenderObject() as RenderBox?;
     if (sourceBox == null || overlayBox == null) return;
 
-    final sourceTopLeft = sourceBox.localToGlobal(Offset.zero);
-    final sourceBottomRight =
-        sourceTopLeft + sourceBox.size.bottomRight(Offset.zero);
-    final bottomRight = overlayBox.globalToLocal(sourceBottomRight);
-    final overlaySize = overlayBox.size;
-    final insets = MediaQuery.paddingOf(context);
-    final panelWidth = math.min(220.0, overlaySize.width - 24);
-    final estimatedHeight = math.min(
-        _glassMenuNaturalHeight(panelWidth), overlaySize.height - insets.vertical - 32);
-    final right = (overlaySize.width - bottomRight.dx)
-        .clamp(12.0, math.max(12.0, overlaySize.width - panelWidth - 12))
-        .toDouble();
-    final maxTop = math.max(insets.top + 12,
-        overlaySize.height - insets.bottom - estimatedHeight - 12);
-    final top = (bottomRight.dy + 8).clamp(insets.top + 12, maxTop).toDouble();
+    // Follow the actual button, including the player's optical translation.
+    final anchor = sourceBox.localToGlobal(Offset.zero, ancestor: overlayBox) &
+        sourceBox.size;
+    final size = overlayBox.size;
+    final insets = MediaQuery.paddingOf(overlay.context);
+    const edge = 12.0;
+    const gap = 8.0;
+    final minX = insets.left + edge;
+    final maxX = size.width - insets.right - edge;
+    final minY = insets.top + edge;
+    final maxY = size.height - insets.bottom - edge;
+    if (maxX <= minX || maxY <= minY) return;
+    final panelWidth = math.min(220.0, maxX - minX);
+    final glyphInset = widget.plainPlayerButton
+        ? (widget.playerButtonSize - widget.playerIconSize) / 2 : 0.0;
+    final left = (widget.playerMenuBeside ? anchor.right + gap :
+        anchor.right - glyphInset - panelWidth)
+        .clamp(minX, maxX - panelWidth).toDouble();
+    final height = math.min(500.0, _glassMenuNaturalHeight(panelWidth));
+    final below = (anchor.bottom + gap).clamp(minY, maxY).toDouble();
+    final above = (anchor.top - gap).clamp(minY, maxY).toDouble();
+    final roomBelow = maxY - below;
+    final roomAbove = above - minY;
+    final opensDown = !widget.playerMenuAbove && (roomBelow >= height ||
+        (roomAbove < height && roomBelow >= roomAbove));
+    final maxPanelHeight = widget.playerMenuBeside ? maxY - minY :
+        (opensDown ? roomBelow : roomAbove);
+    if (maxPanelHeight <= 0) return;
 
     _entry = OverlayEntry(
       builder: (context) => Stack(
@@ -1157,10 +1174,22 @@ class _TrackActionMenuState extends State<TrackActionMenu> {
             ),
           ),
           Positioned(
-            right: right,
-            top: top,
-            child:
-                SizedBox(width: panelWidth, child: _glassMenuPanel(panelWidth)),
+            left: left,
+            top: widget.playerMenuBeside
+                ? (anchor.center.dy - math.min(height, maxPanelHeight) / 2)
+                    .clamp(minY, maxY - math.min(height, maxPanelHeight)).toDouble()
+                : (opensDown ? below : null),
+            bottom: widget.playerMenuBeside || opensDown ? null : size.height - above,
+            width: panelWidth,
+            child: Align(
+              alignment: opensDown ? Alignment.topRight : Alignment.bottomRight,
+              heightFactor: 1,
+              child: SizedBox(
+                key: const ValueKey('player-glass-menu-window'),
+                height: math.min(height, maxPanelHeight),
+                child: _glassMenuPanel(panelWidth),
+              ),
+            ),
           ),
         ],
       ),
@@ -1172,7 +1201,7 @@ class _TrackActionMenuState extends State<TrackActionMenu> {
     final theme = kumonePlayerSurfaceTheme(Theme.of(context),
         widget.glassMenuPrimary, widget.glassMenuSecondary);
     final dark = theme.brightness == Brightness.dark;
-    final foreground = dark ? Colors.white : Colors.black87;
+    final foreground = dark ? Colors.white : Colors.black;
     final actions = <Widget>[];
 
     void add(IconData icon, String label, String value) {
@@ -1497,6 +1526,7 @@ class _TrackActionMenuState extends State<TrackActionMenu> {
             top: top,
             child: SizedBox(
               width: panelWidth,
+              height: panelHeight,
               child: _glassMenuPanel(panelWidth),
             ),
           ),

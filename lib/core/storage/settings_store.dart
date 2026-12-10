@@ -41,7 +41,7 @@ class SettingsStore extends ChangeNotifier {
     await prefs.setInt('customAccent', customAccent!.toARGB32());
   }
   AppearanceMode appearance = AppearanceMode.system;
-  NowPlayingMode nowPlaying = NowPlayingMode.immersive;
+  NowPlayingMode nowPlaying = NowPlayingMode.minimal;
   String quality = 'exhigh';
   bool translation = true;
   bool flowingWordHighlight = true;
@@ -162,10 +162,10 @@ class SettingsStore extends ChangeNotifier {
       (e) => e.name == appearanceName,
       orElse: () => AppearanceMode.system,
     );
-    final nowPlayingName = await prefs.getString('nowPlaying') ?? 'immersive';
+    final nowPlayingName = await prefs.getString('nowPlaying') ?? 'minimal';
     nowPlaying = NowPlayingMode.values.firstWhere(
       (e) => e.name == nowPlayingName,
-      orElse: () => NowPlayingMode.immersive,
+      orElse: () => NowPlayingMode.minimal,
     );
     quality = await prefs.getString('quality') ?? 'exhigh';
     translation = await prefs.getBool('translation') ?? true;
@@ -187,7 +187,7 @@ class SettingsStore extends ChangeNotifier {
     lyricBlur =
         (await prefs.getDouble('lyricBlur') ?? 5).clamp(0, 8).toDouble();
     lyricFontScale = (await prefs.getDouble('lyricFontScale') ?? 1.1)
-        .clamp(.8, 1.8).toDouble();
+        .clamp(.8, 2.2).toDouble();
     cjkGlow = await prefs.getBool('cjkGlow') ?? true;
     crossfadeSeconds = (await prefs.getInt('crossfadeSeconds') ?? 0).clamp(0, 12);
     backgroundExtend = true;
@@ -231,7 +231,7 @@ class SettingsStore extends ChangeNotifier {
   }
 
   void previewLyricFontScale(double value) {
-    lyricFontScale = value.clamp(.8, 1.8).toDouble();
+    lyricFontScale = value.clamp(.8, 2.2).toDouble();
     notifyListeners();
   }
 

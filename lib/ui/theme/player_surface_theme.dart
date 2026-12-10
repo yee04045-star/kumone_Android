@@ -7,9 +7,12 @@ ThemeData kumonePlayerSurfaceTheme(ThemeData base, Color? primary, Color? second
   final brightness = background.computeLuminance() > .5
       ? Brightness.light : Brightness.dark;
   final scheme = ColorScheme.fromSeed(seedColor: base.colorScheme.primary,
-      brightness: brightness).copyWith(primary: base.colorScheme.primary);
+      brightness: brightness).copyWith(primary: base.colorScheme.primary,
+        surface: brightness == Brightness.dark ? Colors.black : Colors.white,
+        onSurface: brightness == Brightness.dark ? Colors.white : Colors.black);
   return base.copyWith(brightness: brightness, colorScheme: scheme,
-      textTheme: (brightness == Brightness.dark
-          ? ThemeData.dark().textTheme : ThemeData.light().textTheme),
+      textTheme: base.textTheme.apply(
+          bodyColor: brightness == Brightness.dark ? Colors.white : Colors.black,
+          displayColor: brightness == Brightness.dark ? Colors.white : Colors.black),
       iconTheme: IconThemeData(color: scheme.onSurface));
 }

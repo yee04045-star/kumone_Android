@@ -8,17 +8,18 @@ import '../../core/player/player_controller.dart';
 import '../widgets/common.dart';
 
 class QueuePage extends StatelessWidget {
+  final Widget? content;
   final Color? primary;
   final Color? secondary;
 
-  const QueuePage({super.key, this.primary, this.secondary});
+  const QueuePage({super.key, this.primary, this.secondary, this.content});
 
   @override
   Widget build(BuildContext context) {
     final theme = kumonePlayerSurfaceTheme(Theme.of(context), primary, secondary);
     final foreground = theme.brightness == Brightness.dark
         ? Colors.white
-        : Colors.black87;
+        : Colors.black;
     final secondaryForeground = foreground.withValues(alpha: .72);
     return Theme(data: theme, child: Stack(children: [
       Positioned.fill(child: GestureDetector(
@@ -26,16 +27,17 @@ class QueuePage extends StatelessWidget {
         onTap: () => Navigator.of(context).pop(),
         child: const SizedBox.expand(),
       )),
-      SafeArea(child: _QueueResizeHost(primary: primary, secondary: secondary,
+      SafeArea(child: _QueueResizeHost(content: content, primary: primary, secondary: secondary,
         foreground: foreground, secondaryForeground: secondaryForeground)),
     ]));
   }
 }
 
 class _QueueResizeHost extends StatefulWidget {
+  final Widget? content;
   final Color? primary, secondary;
   final Color foreground, secondaryForeground;
-  const _QueueResizeHost({this.primary, this.secondary,
+  const _QueueResizeHost({this.content, this.primary, this.secondary,
     required this.foreground, required this.secondaryForeground});
   @override State<_QueueResizeHost> createState() => _QueueResizeHostState();
 }
@@ -68,7 +70,7 @@ class _QueueResizeHostState extends State<_QueueResizeHost>
         child: Transform.translate(offset: Offset(0, slide),
         child: _GlassQueueSurface(primary: widget.primary, secondary: widget.secondary,
           child: Stack(children: [
-            Positioned.fill(child: QueueListPanel(
+            Positioned.fill(child: widget.content ?? QueueListPanel(
               foregroundColor: widget.foreground,
               secondaryForegroundColor: widget.secondaryForeground)),
             Positioned(top: 0, left: 0, right: 0, height: 28,
@@ -94,7 +96,9 @@ class _QueueResizeHostState extends State<_QueueResizeHost>
                   } else {
                     settle(startFraction >= .86 ? .96 : .76);
                   }
-                }, child: const SizedBox.expand())),
+                },
+                onVerticalDragCancel: () => settle(startFraction >= .86 ? .96 : .76),
+                child: const SizedBox.expand())),
           ]))))));
 }
 
@@ -111,13 +115,15 @@ class _GlassQueueSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final opacity = context.watch<SettingsStore>().menuBackingOpacity;
+    final settings = context.watch<SettingsStore>();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: KumoneLiquidSurface(
-        interactive: false,
         radius: 28,
-        backingOpacity: opacity,
+        touchRegionHeight: 28,
+        dragOnly: true,
+        backingOpacity: settings.menuBackingOpacity,
+        blur: settings.songMenuBlur,
         child: Listener(behavior: HitTestBehavior.opaque,
           child: Material(color: Colors.transparent, child: child)),
       ),
@@ -155,7 +161,7 @@ class QueueListPanel extends StatelessWidget {
         (dynamicSurface == null
             ? Theme.of(context).colorScheme.onSurface
             : (dynamicSurface.computeLuminance() > .50
-                ? Colors.black87
+                ? Colors.black
                 : Colors.white));
     final secondaryForeground =
         secondaryForegroundColor ?? foreground.withValues(alpha: .72);

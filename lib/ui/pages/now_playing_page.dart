@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,8 @@ import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
 import '../../core/models/lyrics.dart';
 import '../widgets/player_dual_pane.dart';
+import '../widgets/player_queue_icon.dart';
+import '../theme/player_surface_theme.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/auto_scroll_metadata.dart';
 import '../widgets/lyric_effects.dart';
@@ -38,6 +41,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   int? loadedId;
   bool showLyrics = false;
   bool showQueue = false;
+  bool showDualPaneQueue = false;
   bool lyricLoading = false;
   bool lyricFailed = false;
   bool _dependenciesInitialized = false;
@@ -118,6 +122,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       _lastMode = settings.nowPlaying;
       showLyrics = false;
       showQueue = false;
+      showDualPaneQueue = false;
     }
     _load(player.currentTrack);
   }
@@ -478,38 +483,20 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                       constraints.maxHeight >= 280;
                   if (dualPane) {
                     return Column(children: [
-                      _TopChrome(
-                          hideHeart: true,
-                          track: track,
-                          menuPrimary: _artworkColors.primary,
-                          menuSecondary: _artworkColors.secondary,
-                          onClose: () => Navigator.pop(context),
-                          onOpenAlbum: _openAlbum,
-                          onOpenArtist: _openArtist),
-                      Expanded(child: KumonePlayerDualPane(
-                        playerBuilder: (cover, spacious) => Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Artwork(url: track.album.picUrl, size: cover,
-                              radius: spacious ? 24 : 18, shadow: false),
-                            SizedBox(height: spacious ? 24 : 10),
-                            _ImmersiveMetadata(track: track, centered: true,
-                              onOpenArtist: _openArtist, onOpenAlbum: _openAlbum),
-                            SizedBox(height: spacious ? 18 : 6),
-                            _PlaybackControls(track: track, player: player,
-                              onQueue: () => setState(() => showQueue = !showQueue),
-                              queueSelected: showQueue, showVolume: spacious,
-                              minimal: !spacious, dualPane: true,
-                              immersive: false, showLyrics: true,
-                              onToggleLyrics: () {}),
-                          ]),
-                        lyrics: showQueue
-                          ? QueueListPanel(embedded: true,
-                              foregroundColor: Colors.white,
-                              secondaryForegroundColor: Colors.white70)
-                          : _LyricsSide(lyrics: lyrics, player: player,
-                              loading: lyricLoading, failed: lyricFailed,
-                              onRetry: _retryLyrics),
+                      _PlayerDismissHandle(onClose: () => Navigator.of(context).maybePop()),
+                      Expanded(child: _DualPanePlayback(
+                        track: track, player: player,
+                        queueSelected: showDualPaneQueue,
+                        onPanelChanged: (queue) => setState(() => showDualPaneQueue = queue),
+                        menuPrimary: _artworkColors.primary,
+                        menuSecondary: _artworkColors.secondary,
+                        onOpenArtist: _openArtist, onOpenAlbum: _openAlbum,
+                        queue: QueueListPanel(embedded: true,
+                          primary: _artworkColors.primary,
+                          secondary: _artworkColors.secondary),
+                        lyrics: _LyricsSide(lyrics: lyrics, player: player,
+                          loading: lyricLoading, failed: lyricFailed,
+                          onRetry: _retryLyrics),
                       )),
                     ]);
                   }
@@ -519,11 +506,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                       Expanded(
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(
-                            compact ? 36 : 44,
+                            constraints.maxWidth >= 600 ? constraints.maxWidth * .14 : 36,
                             2,
-                            compact ? 36 : 44,
+                            constraints.maxWidth >= 600 ? constraints.maxWidth * .14 : 36,
                             0,
                           ),
+                          child: Theme(data: kumonePlayerSurfaceTheme(Theme.of(context),
+                            _artworkColors.primary, _artworkColors.secondary),
                           child: _ModeContent(
                             mode: settings.nowPlaying,
                             compact: compact,
@@ -543,14 +532,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                               showLyrics = !showLyrics;
                               showQueue = false;
                             }),
-                          ),
+                          )),
                         ),
                       ),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
-                          compact ? 36 : 44,
+                          constraints.maxWidth >= 600 ? constraints.maxWidth * .14 : 36,
                           6,
-                          compact ? 36 : 44,
+                          constraints.maxWidth >= 600 ? constraints.maxWidth * .14 : 36,
                           compact ? 10 : 16,
                         ),
                         child: _PlaybackControls(
@@ -559,13 +548,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           onQueue: _openQueue,
                           showVolume: true,
                           timelineOffset: _portraitTimelineOffset(
-                            constraints.maxWidth - (compact ? 72 : 88),
+                            constraints.maxWidth >= 600 ? constraints.maxWidth * .72 : constraints.maxWidth - 72,
                             constraints.maxHeight - 28 - 2 -
-                              ((constraints.maxWidth - (compact ? 72 : 88)) < 340 ? 240 : 256) -
+                              ((constraints.maxWidth >= 600 ? constraints.maxWidth * .72 : constraints.maxWidth - 72) < 340 ? 240 : 256) -
                               (compact ? 16 : 22),
                             settings.nowPlaying == NowPlayingMode.minimal),
-                          minimal: false,
-                          immersive: true,
                           showLyrics: showLyrics,
                           onToggleLyrics: () => setState(() {
                             showLyrics = !showLyrics;
@@ -756,68 +743,86 @@ class _ArtworkBackdrop extends StatelessWidget {
   }
 }
 
-class _TopChrome extends StatelessWidget {
-  final bool hideHeart;
-  final Track track;
-  final Color menuPrimary;
-  final Color menuSecondary;
-  final VoidCallback onClose;
-  final ValueChanged<AlbumRef> onOpenAlbum;
-  final ValueChanged<ArtistRef> onOpenArtist;
+class _DualPanePlayback extends StatelessWidget {
+  const _DualPanePlayback({required this.track, required this.player,
+    required this.queueSelected, required this.onPanelChanged,
+    required this.lyrics, required this.queue, required this.onOpenArtist,
+    required this.onOpenAlbum, this.menuPrimary, this.menuSecondary});
 
-  const _TopChrome({
-    this.hideHeart = false,
-    required this.track,
-    required this.menuPrimary,
-    required this.menuSecondary,
-    required this.onClose,
-    required this.onOpenAlbum,
-    required this.onOpenArtist,
-  });
+  final Track track;
+  final PlayerController player;
+  final bool queueSelected;
+  final ValueChanged<bool> onPanelChanged;
+  final Widget lyrics;
+  final Widget queue;
+  final ValueChanged<ArtistRef> onOpenArtist;
+  final ValueChanged<AlbumRef> onOpenAlbum;
+  final Color? menuPrimary;
+  final Color? menuSecondary;
+
+  @override
+  Widget build(BuildContext context) => KumonePlayerDualPane(
+    playerBuilder: (cover, spacious) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Artwork(url: track.album.picUrl, size: cover,
+          radius: spacious ? 24 : 18, shadow: false),
+        SizedBox(height: spacious ? 12 : 41),
+        SizedBox(width: spacious ? math.max(cover, 170) : double.infinity,
+          height: spacious ? 64 : 58,
+          child: Transform.translate(offset: Offset(0, spacious ? 24 : 0),
+          child: _MobilePlayerHeading(track: track, inDualPane: true,
+            menuPrimary: menuPrimary, menuSecondary: menuSecondary,
+            onOpenArtist: onOpenArtist, onOpenAlbum: onOpenAlbum))),
+        SizedBox(height: spacious ? 14 : 10),
+        SizedBox(width: spacious ? math.max(cover, 170) : double.infinity,
+          child: spacious ? _PlaybackControls(
+            track: track, player: player, dualPane: true,
+            showVolume: true, queueSelected: queueSelected,
+            showLyrics: !queueSelected, onQueue: () => onPanelChanged(true),
+            onToggleLyrics: () => onPanelChanged(false))
+          : _CompactLandscapeControls(track: track, player: player,
+              queueSelected: queueSelected,
+              onQueue: () => onPanelChanged(!queueSelected))),
+      ]),
+    lyrics: queueSelected ? queue : lyrics,
+  );
+}
+
+class _CompactLandscapeControls extends StatelessWidget {
+  const _CompactLandscapeControls({required this.track, required this.player,
+    required this.queueSelected, required this.onQueue});
+  final Track track;
+  final PlayerController player;
+  final bool queueSelected;
+  final VoidCallback onQueue;
 
   @override
   Widget build(BuildContext context) {
-    final account = context.watch<AccountStore>();
-    final liked = account.liked(track.id);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 7, 14, 4),
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          Positioned.fill(child: Align(alignment: Alignment.topCenter,
-            child: SizedBox(width: 100, child: _PlayerDismissHandle(onClose: onClose)))),
-          Row(children: [
-          const Spacer(),
-          if (!hideHeart) _RoundGlassButton(
-            icon: liked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
-            onTap: () async {
-              try {
-                await account.toggleLike(track.id);
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('$e')),
-                  );
-                }
-              }
-            },
-            tooltip: liked ? '取消喜欢' : '喜欢',
-            active: liked,
-          ),
-          const SizedBox(width: 6),
-          TrackActionMenu(
-            track: track,
-            onOpenAlbum: onOpenAlbum,
-            onOpenArtist: onOpenArtist,
-            glassMenu: true,
-            plainPlayerButton: true,
-            glassMenuPrimary: menuPrimary,
-            glassMenuSecondary: menuSecondary,
-          ),
-          ]),
-        ],
-      ),
-    );
+    final maxMs = player.duration.inMilliseconds > 0
+        ? player.duration.inMilliseconds : track.durationMs;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      _Timeline(player: player, maxMs: maxMs,
+        value: player.position.inMilliseconds.toDouble(), horizontalPadding: 0),
+      const SizedBox(height: 6),
+      Row(children: [
+        Expanded(child: Center(child: _ControlIcon(queueGlyph: true,
+          active: queueSelected, size: 25, buttonSize: 44,
+          onTap: onQueue, label: '播放队列'))),
+        Expanded(child: Center(child: _ControlIcon(icon: CupertinoIcons.backward_fill,
+          size: 29, buttonSize: 44, onTap: player.previous, label: '上一首'))),
+        Expanded(child: Center(child: _ControlIcon(
+          icon: player.isPlaying ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+          size: 38, buttonSize: 50, onTap: player.toggle,
+          label: player.isPlaying ? '暂停' : '播放'))),
+        Expanded(child: Center(child: _ControlIcon(icon: CupertinoIcons.forward_fill,
+          size: 29, buttonSize: 44, onTap: player.next, label: '下一首'))),
+        Expanded(child: Center(child: _ControlIcon(icon: player.playbackModeIcon,
+          active: player.shuffle || player.repeatMode == AudioServiceRepeatMode.one,
+          size: 25, buttonSize: 44, onTap: player.cyclePlaybackMode,
+          label: player.playbackModeLabel))),
+      ]),
+    ]);
   }
 }
 
@@ -1002,17 +1007,24 @@ class _ImmersiveMobileContent extends StatelessWidget {
     return LayoutBuilder(builder: (context, bounds) {
       const headingHeight = 68.0;
       final available = math.max(0.0, bounds.maxHeight - headingHeight);
-      final reserved = minimal ? 18.0 : 109.0;
+      final reserved = minimal ? 12.0 : 109.0;
       final coverSize = math.min(
-        math.min(minimal ? 390.0 : 340.0,
-          math.min(bounds.maxWidth * (minimal ? .94 : .80),
-            bounds.maxHeight * (minimal ? .68 : .56))),
-        math.max(24.0, available - reserved));
+        math.min(minimal ? 440.0 : 340.0,
+          math.min(bounds.maxWidth * (minimal ? 1 : .80),
+            bounds.maxHeight * (minimal ? .75 : .56))),
+        math.max(0.0, available - reserved));
       final extra = math.max(0.0, available - reserved - coverSize);
-      final coverTop = headingHeight + 12 + extra / 2;
+      final coverTop = minimal ? 6 + extra / 2 : headingHeight + 12 + extra / 2;
+      final headingTop = minimal && !showLyrics ? available : 0.0;
       final duration = MediaQuery.disableAnimationsOf(context)
           ? Duration.zero : const Duration(milliseconds: 420);
+      final dismissHost = context.findAncestorStateOfType<_PlayerDragDismissState>();
       return Stack(children: [
+        if (!showLyrics && dismissHost != null &&
+            MediaQuery.sizeOf(context).height >= MediaQuery.sizeOf(context).width)
+          Positioned(top: minimal ? headingTop + headingHeight : coverTop + coverSize,
+            left: 0, right: 0, height: 0,
+            child: SizedBox(key: dismissHost.boundaryKey)),
         Positioned(top: headingHeight + 16, bottom: 0, left: 0, right: 0,
           child: ExcludeSemantics(excluding: !showLyrics, child: IgnorePointer(ignoring: !showLyrics,
             child: AnimatedOpacity(opacity: showLyrics ? 1 : 0,
@@ -1025,8 +1037,10 @@ class _ImmersiveMobileContent extends StatelessWidget {
               duration: duration, child: _ThreeLineLyricPreview(
                 key: const ValueKey('portrait-preview'),
                 lyrics: lyrics, player: player, onTap: onToggleLyrics)))),
-        Positioned(top: 0, left: 0, right: 0, height: headingHeight,
+        AnimatedPositioned(duration: duration, curve: Curves.easeInOutCubic,
+          top: headingTop, left: 0, right: 0, height: headingHeight,
           child: _MobilePlayerHeading(track: track, showCover: showLyrics,
+            menuAbove: minimal && !showLyrics,
             externalCover: true, duration: duration,
             onCoverTap: onToggleLyrics, onOpenArtist: onOpenArtist,
             onOpenAlbum: onOpenAlbum)),
@@ -1062,11 +1076,9 @@ class _ImmersiveMetadata extends StatelessWidget {
   final ValueChanged<ArtistRef> onOpenArtist;
   final ValueChanged<AlbumRef> onOpenAlbum;
 
-  final bool centered;
 
   const _ImmersiveMetadata({
     super.key,
-    this.centered = false,
     required this.track,
     required this.onOpenArtist,
     required this.onOpenAlbum,
@@ -1079,7 +1091,7 @@ class _ImmersiveMetadata extends StatelessWidget {
       children: [
         MarqueeText(
           track.name,
-          textAlign: centered ? TextAlign.center : TextAlign.start,
+          textAlign: TextAlign.start,
           style: const TextStyle(
             color: Colors.white,
             fontSize: titleFontSize,
@@ -1092,7 +1104,6 @@ class _ImmersiveMetadata extends StatelessWidget {
         SizedBox(
           height: 22,
           child: AutoScrollMetadata(
-            centered: centered,
             identity: '${track.id}:${track.artistNames}:${track.album.name}',
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -2462,8 +2473,6 @@ class _PlaybackControls extends StatelessWidget {
   final PlayerController player;
   final VoidCallback onQueue;
   final bool showVolume;
-  final bool minimal;
-  final bool immersive;
   final bool dualPane;
   final bool queueSelected;
   final double timelineOffset;
@@ -2475,8 +2484,6 @@ class _PlaybackControls extends StatelessWidget {
     required this.player,
     required this.onQueue,
     this.showVolume = false,
-    this.minimal = false,
-    this.immersive = false,
     this.dualPane = false,
     this.queueSelected = false,
     this.timelineOffset = -8,
@@ -2491,26 +2498,9 @@ class _PlaybackControls extends StatelessWidget {
         : track.durationMs;
     final value =
         player.position.inMilliseconds.clamp(0, math.max(1, maxMs)).toDouble();
-    final liked = context.watch<AccountStore>().liked(track.id);
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 340;
-        if (minimal) {
-          return _MinimalPlaybackControls(
-            track: track,
-            player: player,
-            onQueue: onQueue,
-            showVolume: showVolume,
-            maxMs: maxMs,
-            value: value,
-            narrow: narrow,
-            compactHeight: dualPane,
-            queueSelected: queueSelected,
-            showHeart: dualPane,
-          );
-        }
-
         final controlHeight = narrow ? 240.0 : 256.0;
         final transportIcon = narrow ? 38.0 : 41.0;
         final transportHit = narrow ? 56.0 : 62.0;
@@ -2518,18 +2508,18 @@ class _PlaybackControls extends StatelessWidget {
         final playHit = narrow ? 72.0 : 80.0;
         final secondaryIcon = narrow ? 21.0 : 23.0;
         final secondaryHit = narrow ? 52.0 : 56.0;
-        final volumeWidth = math.min(320.0, constraints.maxWidth);
-        // 4px outer padding + 17px speaker + 7px gap at each end.
-        final volumeTrackWidth = volumeWidth - 56;
-        final transportRowWidth = math.min(constraints.maxWidth,
-            volumeTrackWidth + transportHit - transportIcon);
+        final width = constraints.maxWidth;
+        // Transport keeps its own rhythm; widening volume doesn't move these buttons.
+        final transportRowWidth = math.min(width,
+            (dualPane ? width * .60 : math.min(320.0, width) - 56) +
+                transportHit - (dualPane ? 0 : transportIcon));
 
         return SizedBox(
           height: controlHeight,
           child: Column(
             children: [
               Transform.translate(
-                offset: Offset(0, dualPane ? -8 : timelineOffset),
+                offset: Offset(0, dualPane ? 0 : timelineOffset),
                 child: _Timeline(
                   player: player,
                   maxMs: maxMs,
@@ -2572,68 +2562,41 @@ class _PlaybackControls extends StatelessWidget {
                 const SizedBox(height: 10),
                 _VolumeControlBar(
                   player: player,
-                  width: math.min(320, constraints.maxWidth),
+                  width: width,
                 ),
               ],
               const Spacer(),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: SizedBox(
-                  width: math.min(330, constraints.maxWidth),
+                  width: dualPane ? width * .85 : math.min(320, width * .915),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _ControlIcon(
-                        // Immersive mode uses one shared lyrics/cover toggle icon.
-                        // The selected state is communicated by the active accent color:
-                        // white in cover mode, accent when lyrics are shown.
-                        icon: immersive
-                            ? CupertinoIcons.quote_bubble_fill
-                            : (liked
-                                ? CupertinoIcons.heart_fill
-                                : CupertinoIcons.heart),
+                      Expanded(child: Center(child: _ControlIcon(
+                        icon: CupertinoIcons.quote_bubble_fill,
                         size: secondaryIcon,
                         buttonSize: secondaryHit,
-                        active: immersive ? showLyrics : liked,
-                        circleBackground: true,
-                        onTap: immersive
-                            ? onToggleLyrics
-                            : () async {
-                                try {
-                                  await context
-                                      .read<AccountStore>()
-                                      .toggleLike(track.id);
-                                } catch (e) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('$e')),
-                                    );
-                                  }
-                                }
-                              },
-                        label: immersive
-                            ? (showLyrics ? '显示封面' : '显示歌词')
-                            : (liked ? '取消喜欢' : '喜欢'),
-                      ),
-                      _ControlIcon(
+                        active: showLyrics,
+                        onTap: onToggleLyrics,
+                        label: dualPane || !showLyrics ? '显示歌词' : '显示封面',
+                      ))),
+                      Expanded(child: Center(child: _ControlIcon(
                         icon: player.playbackModeIcon,
                         size: secondaryIcon,
                         buttonSize: secondaryHit,
                         active: player.shuffle ||
                             player.repeatMode == AudioServiceRepeatMode.one,
-                        circleBackground: true,
                         onTap: player.cyclePlaybackMode,
                         label: player.playbackModeLabel,
-                      ),
-                      _ControlIcon(
-                        icon: CupertinoIcons.list_bullet,
+                      ))),
+                      Expanded(child: Center(child: _ControlIcon(
+                        queueGlyph: true,
                         size: secondaryIcon,
                         buttonSize: secondaryHit,
-                        circleBackground: false,
                         active: queueSelected,
                         onTap: onQueue,
                         label: '播放队列',
-                      ),
+                      ))),
                     ],
                   ),
                 ),
@@ -2642,131 +2605,6 @@ class _PlaybackControls extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _MinimalPlaybackControls extends StatelessWidget {
-  final Track track;
-  final PlayerController player;
-  final VoidCallback onQueue;
-  final bool showVolume;
-  final int maxMs;
-  final double value;
-  final bool narrow;
-  final bool compactHeight;
-  final bool queueSelected;
-  final bool showHeart;
-
-  const _MinimalPlaybackControls({
-    required this.track,
-    required this.player,
-    required this.onQueue,
-    required this.showVolume,
-    required this.maxMs,
-    required this.value,
-    required this.narrow,
-    this.compactHeight = false,
-    this.queueSelected = false,
-    this.showHeart = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = narrow ? 27.0 : 29.0;
-    final hit = narrow ? 50.0 : 54.0;
-    final play = narrow ? 38.0 : 42.0;
-    final gap = narrow ? 5.0 : 9.0;
-
-    return SizedBox(
-      height: compactHeight ? (showVolume ? 180 : 128) : (narrow ? 244 : 256),
-      child: Column(
-        children: [
-          Transform.translate(
-            offset: Offset(0, compactHeight ? -8 : 12),
-            child: _Timeline(
-              player: player,
-              maxMs: maxMs,
-              value: value,
-              horizontalPadding: 0,
-            ),
-          ),
-          const SizedBox(height: 9),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-            width: math.min(380, MediaQuery.sizeOf(context).width),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (showHeart) _ControlIcon(
-                  icon: context.watch<AccountStore>().liked(track.id)
-                      ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
-                  active: context.watch<AccountStore>().liked(track.id),
-                  size: icon, buttonSize: hit, label: '喜欢',
-                  onTap: () async {
-                    final account = context.read<AccountStore>();
-                    final liked = account.liked(track.id);
-                    try { await account.toggleLike(track.id);
-                      player.showNotice(liked ? '已取消喜欢' : '已加入喜欢');
-                    } catch (e) { player.showNotice('$e'); }
-                  }),
-                _ControlIcon(
-                  icon: CupertinoIcons.list_bullet,
-                  size: icon,
-                  buttonSize: hit,
-                  onTap: onQueue,
-                  active: queueSelected,
-                  label: '播放队列',
-                ),
-                SizedBox(width: gap),
-                _ControlIcon(
-                  icon: CupertinoIcons.backward_fill,
-                  size: icon,
-                  buttonSize: hit,
-                  onTap: player.previous,
-                  label: '上一首',
-                ),
-                SizedBox(width: gap + 2),
-                _ControlIcon(
-                  icon: player.isPlaying
-                      ? CupertinoIcons.pause_fill
-                      : CupertinoIcons.play_fill,
-                  size: play,
-                  buttonSize: hit + 8,
-                  onTap: player.toggle,
-                  label: player.isPlaying ? '暂停' : '播放',
-                ),
-                SizedBox(width: gap + 2),
-                _ControlIcon(
-                  icon: CupertinoIcons.forward_fill,
-                  size: icon,
-                  buttonSize: hit,
-                  onTap: player.next,
-                  label: '下一首',
-                ),
-                SizedBox(width: gap),
-                _ControlIcon(
-                  icon: player.playbackModeIcon,
-                  size: icon,
-                  buttonSize: hit,
-                  active: player.shuffle ||
-                      player.repeatMode == AudioServiceRepeatMode.one,
-                  onTap: player.cyclePlaybackMode,
-                  label: player.playbackModeLabel,
-                ),
-              ],
-            ),
-          )),
-          if (showVolume) ...[
-            const SizedBox(height: 8),
-            _VolumeControlBar(
-              player: player,
-              width: math.min(320, MediaQuery.sizeOf(context).width - 8),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -2880,11 +2718,9 @@ class _VolumeControlBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = player.volume.clamp(0.0, 1.0).toDouble();
-    return Container(
+    return SizedBox(
       width: width,
       height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: const BoxDecoration(),
       child: Row(
         children: [
           const Icon(
@@ -2893,7 +2729,7 @@ class _VolumeControlBar extends StatelessWidget {
             size: 17,
             shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: 10),
           Expanded(
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
@@ -2915,7 +2751,7 @@ class _VolumeControlBar extends StatelessWidget {
                     ),
             ),
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: 10),
           const Icon(
             CupertinoIcons.speaker_3_fill,
             color: Colors.white,
@@ -2929,21 +2765,21 @@ class _VolumeControlBar extends StatelessWidget {
 }
 
 class _ControlIcon extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
   final double size;
   final double buttonSize;
   final bool active;
-  final bool circleBackground;
+  final bool queueGlyph;
   final VoidCallback onTap;
   final String? label;
 
   const _ControlIcon({
-    required this.icon,
+    this.icon,
     required this.onTap,
     this.size = 27,
     this.buttonSize = 48,
     this.active = false,
-    this.circleBackground = false,
+    this.queueGlyph = false,
     this.label,
   });
 
@@ -2969,7 +2805,7 @@ class _ControlIcon extends StatelessWidget {
           child: Center(
             child: Transform.translate(
               offset: Offset(icon == CupertinoIcons.play_fill ? 4 : 0, 0),
-              child: Icon(
+              child: queueGlyph ? PlayerQueueIcon(size: size, color: iconColor) : Icon(
               icon,
               color: iconColor,
               size: size,
@@ -3015,13 +2851,18 @@ class _MobilePlayerHeading extends StatelessWidget {
   final Track track;
   final bool showCover;
   final bool externalCover;
+  final bool inDualPane;
+  final bool menuAbove;
+  final Color? menuPrimary;
+  final Color? menuSecondary;
   final Duration duration;
   final VoidCallback? onCoverTap;
   final ValueChanged<ArtistRef> onOpenArtist;
   final ValueChanged<AlbumRef> onOpenAlbum;
   const _MobilePlayerHeading({required this.track, required this.onOpenArtist,
     required this.onOpenAlbum, this.showCover = false, this.externalCover = false,
-    this.duration = const Duration(milliseconds: 420), this.onCoverTap});
+    this.duration = const Duration(milliseconds: 420), this.onCoverTap,
+    this.inDualPane = false, this.menuAbove = false, this.menuPrimary, this.menuSecondary});
   @override
   Widget build(BuildContext context) {
     final account = context.watch<AccountStore>();
@@ -3038,17 +2879,16 @@ class _MobilePlayerHeading extends StatelessWidget {
           minWidth: bounds.maxWidth + 10,
           maxWidth: bounds.maxWidth + 10,
           child: Transform.translate(
-            offset: const Offset(0, 9),
+            offset: Offset(0, inDualPane ? 0 : 9),
             child: AnimatedSwitcher(duration: const Duration(milliseconds: 800),
               child: _ImmersiveMetadata(key: ValueKey(track.id), track: track,
                 onOpenArtist: onOpenArtist, onOpenAlbum: onOpenAlbum)))))),
       ])),
       const SizedBox(width: 6),
-      // Align the 26px more icon with the timeline edge, rather than the
-      // outside of its 44px hit target. Move heart/more together.
-      Transform.translate(offset: const Offset(15, -2),
+      // Optically align the glyph, not its larger tap target, with the rail.
+      Transform.translate(offset: Offset(inDualPane ? 9 : 12, -2),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-      _RoundGlassButton(iconSize: 26, hitSize: 44, icon: liked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
+      _RoundGlassButton(iconSize: inDualPane ? 22 : 26, hitSize: 44, icon: liked ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
         active: liked, tooltip: liked ? '取消喜欢' : '喜欢', onTap: () async {
           final player = context.read<PlayerController>();
           try { await account.toggleLike(track.id);
@@ -3057,7 +2897,10 @@ class _MobilePlayerHeading extends StatelessWidget {
         }),
       const SizedBox(width: 4),
       TrackActionMenu(track: track, glassMenu: true, plainPlayerButton: true,
-        playerButtonSize: 44, playerIconSize: 26,
+        playerMenuAbove: menuAbove,
+        playerMenuBeside: inDualPane,
+        playerButtonSize: 44, playerIconSize: inDualPane ? 22 : 26,
+        glassMenuPrimary: menuPrimary, glassMenuSecondary: menuSecondary,
         onOpenArtist: onOpenArtist, onOpenAlbum: onOpenAlbum),
       ])),
     ]);
@@ -3065,34 +2908,46 @@ class _MobilePlayerHeading extends StatelessWidget {
 }
 
 @visibleForTesting
+Widget kumonePlayerDualPaneForTest({required Track track,
+  required PlayerController player, required bool queueSelected,
+  required ValueChanged<bool> onPanelChanged, required Widget lyrics,
+  required Widget queue}) => _DualPanePlayback(track: track, player: player,
+    queueSelected: queueSelected, onPanelChanged: onPanelChanged,
+    lyrics: lyrics, queue: queue, onOpenArtist: (_) {}, onOpenAlbum: (_) {});
+
+@visibleForTesting
 Widget kumonePlayerPortraitForTest({required Track track,
   required PlayerController player, ParsedLyrics? lyrics,
   bool showLyrics = false, bool minimal = false, VoidCallback? onClose}) =>
   LayoutBuilder(builder: (context, bounds) => Column(children: [
     _PlayerDismissHandle(onClose: onClose ?? () {}),
-    Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 36),
+    Expanded(child: Padding(padding: EdgeInsets.symmetric(
+      horizontal: bounds.maxWidth >= 600 ? bounds.maxWidth * .14 : 36),
       child: _ImmersiveMobileContent(track: track, player: player,
         minimal: minimal, showLyrics: showLyrics, lyrics: lyrics,
         lyricLoading: false, lyricFailed: false, onRetryLyrics: () {},
         onOpenArtist: (_) {}, onOpenAlbum: (_) {}, onToggleLyrics: () {}))),
-    Padding(padding: const EdgeInsets.fromLTRB(36, 6, 36, 10),
+    Padding(padding: EdgeInsets.fromLTRB(bounds.maxWidth >= 600 ? bounds.maxWidth * .14 : 36,
+      6, bounds.maxWidth >= 600 ? bounds.maxWidth * .14 : 36, 10),
       child: _PlaybackControls(track: track, player: player, onQueue: () {},
         timelineOffset: _portraitTimelineOffset(bounds.maxWidth - 72,
           bounds.maxHeight - 28 - ((bounds.maxWidth - 72) < 340 ? 240 : 256) - 16,
           minimal),
-        showVolume: true, immersive: true, showLyrics: showLyrics,
+        showVolume: true, showLyrics: showLyrics,
         onToggleLyrics: () {})),
   ]));
 
 class _PlayerDragDismiss extends StatefulWidget {
   final Widget child;
-  const _PlayerDragDismiss({required this.child});
+  final VoidCallback? onDismiss;
+  const _PlayerDragDismiss({required this.child, this.onDismiss});
   @override State<_PlayerDragDismiss> createState() => _PlayerDragDismissState();
 }
 class _PlayerDragDismissState extends State<_PlayerDragDismiss>
     with SingleTickerProviderStateMixin {
   late final animation = AnimationController(vsync: this,
     duration: const Duration(milliseconds: 220));
+  final boundaryKey = GlobalKey();
   double offset = 0, from = 0, target = 0;
   bool completing = false;
   @override void initState() {
@@ -3110,24 +2965,62 @@ class _PlayerDragDismissState extends State<_PlayerDragDismiss>
     await animation.forward(from: 0);
     if (!mounted) return;
     if (dismiss) {
+      if (widget.onDismiss != null) {
+        widget.onDismiss!();
+        completing = false;
+        setState(() => offset = 0);
+        return;
+      }
       final route = ModalRoute.of(context);
       if (route != null && route.isCurrent) Navigator.of(context).removeRoute(route);
     } else { completing = false; }
   }
-  @override Widget build(BuildContext context) => Stack(children: [
-    Transform.translate(offset: Offset(0, offset), child: widget.child),
-    Positioned(top: MediaQuery.paddingOf(context).top, left: 0, right: 0,
-      height: 100,
-      child: GestureDetector(behavior: HitTestBehavior.translucent,
-        onVerticalDragStart: (_) { animation.stop(); completing = false; },
-        onVerticalDragUpdate: (details) {
-          if (!completing) setState(() => offset = (offset + details.delta.dy).clamp(0, MediaQuery.sizeOf(context).height));
-        },
-        onVerticalDragEnd: (details) => finish(details.primaryVelocity ?? 0),
-        onVerticalDragCancel: () => finish(0))),
-  ]);
+  bool acceptsPointer(PointerDownEvent event) {
+    final root = context.findRenderObject() as RenderBox?;
+    if (root == null) return false;
+    final local = root.globalToLocal(event.position);
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final boundary = boundaryKey.currentContext?.findRenderObject() as RenderBox?;
+    final bottom = boundary == null ? safeTop + 100 :
+        root.globalToLocal(boundary.localToGlobal(Offset.zero)).dy - offset;
+    return local.dy >= safeTop && local.dy <= bottom &&
+        local.dx >= 0 && local.dx <= root.size.width;
+  }
+
+  @override Widget build(BuildContext context) => RawGestureDetector(
+    behavior: HitTestBehavior.translucent,
+    gestures: {
+      _PlayerDismissRecognizer: GestureRecognizerFactoryWithHandlers<_PlayerDismissRecognizer>(
+        () => _PlayerDismissRecognizer(acceptsPointer),
+        (recognizer) => recognizer
+          ..onStart = (_) { animation.stop(); completing = false; }
+          ..onUpdate = (details) {
+            if (!completing) {
+              setState(() => offset = (offset + details.delta.dy)
+                  .clamp(0, MediaQuery.sizeOf(context).height));
+            }
+          }
+          ..onEnd = ((details) => finish(details.primaryVelocity ?? 0))
+          ..onCancel = () => finish(0)),
+    },
+    child: Transform.translate(offset: Offset(0, offset), child: widget.child),
+  );
   @override void dispose() { animation.dispose(); super.dispose(); }
 }
+
+class _PlayerDismissRecognizer extends VerticalDragGestureRecognizer {
+  _PlayerDismissRecognizer(this.acceptsPointer);
+  final bool Function(PointerDownEvent) acceptsPointer;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      event is PointerDownEvent && acceptsPointer(event) && super.isPointerAllowed(event);
+}
+
+@visibleForTesting
+Widget kumonePlayerDragDismissForTest({required Widget child,
+  required VoidCallback onDismiss}) => _PlayerDragDismiss(
+    onDismiss: onDismiss, child: child);
 
 // Match the existing cover-to-preview gap with the three-row preview-to-track
 // gap. Row geometry includes the 2px padding on each lyric line. Two-row

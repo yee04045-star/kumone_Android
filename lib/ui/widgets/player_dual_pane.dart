@@ -15,7 +15,7 @@ class KumonePlayerDualPane extends StatelessWidget {
         final contentWidth = box.maxWidth - margin * 2 - gap;
         final leftWidth = math.min(520.0, contentWidth * .43);
         // Reserve metadata, timeline and transport before allocating the cover.
-        final reserved = spacious ? 340.0 : 188.0;
+        final reserved = spacious ? 362.0 : 221.0;
         final cover =
             math.min(leftWidth * .80, math.max(64.0, box.maxHeight - reserved));
         return Padding(
