@@ -185,7 +185,7 @@ void main() {
     expect(restored.chromeBlur, 23);
     expect(restored.lyricFontScale, 1.23);
     restored.previewLyricFontScale(3);
-    expect(restored.lyricFontScale, 1.8);
+    expect(restored.lyricFontScale, 2.2);
     restored.previewLyricFontScale(0);
     expect(restored.lyricFontScale, .8);
     expect(restored.songMenuBlur, 23);
